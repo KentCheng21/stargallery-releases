@@ -1,9 +1,9 @@
 {
- "version": "1.7.1",
- "notes": "修正：上滑打開詳細資訊時照片會跳到隔壁張。地圖改用 CARTO 圖磚伺服器（更清晰），失敗會自動改抓 OpenStreetMap。",
+ "version": "1.7.2",
+ "notes": "地圖改用 App 自己的下載方式（不再經過圖片載入程式），並把看過的地圖存在手機上；若仍失敗會把原因記進測試紀錄。",
  "parts": [
   "StarGallery.apk"
  ],
- "size": 67819659,
- "sha256": "5adedc7790d51ac92783a44bf3da810f7ff9fbf730c6e890cd5711981baed11b"
+ "size": 67822443,
+ "sha256": "d095fdf1d51fff8054d4e8963c3f7e71f90a66a0109cb19bcfe5ba195554fe6b"
 }
