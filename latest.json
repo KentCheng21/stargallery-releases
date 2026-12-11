@@ -1,9 +1,9 @@
 {
- "version": "1.7.6",
- "notes": "地圖修正：CARTO 伺服器給的是空白替代圖，改成優先用 OpenStreetMap，備用 Esri，並自動排除回傳替代圖的伺服器。",
+ "version": "1.7.7",
+ "notes": "修正單張照片下方小地圖中間的灰色橫帶",
  "parts": [
   "StarGallery.apk"
  ],
- "size": 67828439,
- "sha256": "4ce36d59193c91003174f806a9dcf747775f5d1c99b187bbdb3b5a63f773eca3"
+ "size": 67828379,
+ "sha256": "088481bbf533ec41254ab1c3c018c03aaf0d1f53aa1e3981ad5c8f69f245cdc7"
 }
