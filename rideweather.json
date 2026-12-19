@@ -1,1 +1,1 @@
-{"version": "1.0", "notes": "晨騎晴雨 第一版：總覽判斷、台24線鏡頭、雨量站、鄉鎮預報、雷達與衛星雲圖、路線設定。", "apk": "RideWeather.apk", "size": 18384494, "sha256": "51295d90eb13f8738b8f030c16d5e0df0e572bddd342c82bef9e9a9007c4ed37"}
+{"version": "1.0.1", "notes": "修正開啟就閃退；雷達只有零星回波時不再顯示「很可能下雨」。", "apk": "RideWeather.apk", "size": 18384490, "sha256": "77013da7b5df3b5980ef32ae7c5ef75e421088b01a27cadbe018163e9087590a"}
