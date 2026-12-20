@@ -1,1 +1,1 @@
-{"version":"1.2","notes":"開啟 App 時自動檢查並安裝新版","apk":"StockRadar.apk","size":18072118,"sha256":"10d803baaf52176cb85573431474a0b3144a31426ed3bec5cc661ebdcf4b744f"}
+{"version":"1.3","notes":"新增「模擬交易」折頁：Claude 以虛擬 100 萬操盤上市股，可看總資產、損益、庫存與交易紀錄","apk":"StockRadar.apk","size":18137658,"sha256":"114901c4ca0592b64dece9ecb00d0ff0cc2dd7dfa7734a0e732c79af64f2dee4"}
