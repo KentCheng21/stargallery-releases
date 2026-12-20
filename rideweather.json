@@ -1,1 +1,1 @@
-{"version": "1.0.5", "notes": "「接下來」卡片的逐時降雨機率改成折線圖，虛線標出 30% 與 50%。\n（1.0.4 新增小墾丁路線）", "apk": "RideWeather.apk", "size": 18433646, "sha256": "252e4cd3fcbf34d3aa8cb1aaf97c2a0d4026c70d10399380ce2423067ba8db3e"}
+{"version": "1.0.6", "notes": "預設天氣時段延長為 07–17 點（過了 17 點就看明天）。\n（1.0.5 降雨機率折線圖、1.0.4 小墾丁路線）", "apk": "RideWeather.apk", "size": 18433646, "sha256": "440062f8bf5392553c026c04539cdfe5ddbf2d442d9a2222b49d2bb031d936c5"}
