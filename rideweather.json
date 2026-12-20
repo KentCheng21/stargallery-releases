@@ -1,1 +1,1 @@
-{"version": "1.1", "notes": "新增：用 Google 地圖連結建立路線。管理路線 → 貼 Google 地圖連結，或在 Google 地圖按分享 → 晨騎晴雨。會沿路線約每 10–15 公里挑一支鏡頭（路旁 3 公里內也算），並帶入沿線鄉鎮預報與雨量站。", "apk": "RideWeather.apk", "size": 18482966, "sha256": "603898f733b8ca14aee68ff5e6495f9c8e7f802dbc58a17124ff397b0e920f68"}
+{"version": "1.1.1", "notes": "修正 Google 地圖分享連結（含目前位置、地址目的地）解析失敗的問題；地址查不到時改用較粗的地址再找；路線名稱用起訖鄉鎮。", "apk": "RideWeather.apk", "size": 18482962, "sha256": "1689d76e33dbab33d72b2a51aeff348e9c2e70eec75858635f717254988a31c4"}
