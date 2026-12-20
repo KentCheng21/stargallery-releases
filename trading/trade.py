@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""股市雷達 模擬交易引擎（虛擬 100 萬台幣，台股上市標的）.
+
+用法:
+  python3 trade.py status              # 帳戶、庫存即時估值
+  python3 trade.py screen [N]          # 掃描上市成交值前 N 檔（預設 120），列出評分最高者
+  python3 trade.py quote CODE...       # 即時五檔
+  python3 trade.py buy CODE SHARES "理由"
+  python3 trade.py sell CODE SHARES "理由"
+  python3 trade.py journal "今日觀點"
+  python3 trade.py mark                # 以現價更新今日資產曲線
+規則（比照台股）:
+  手續費 0.1425%，無條件捨去，每筆最低 20 元；證交稅 賣出 0.3%（ETF 0.1%）；T+2 交割（帳上預先扣款）。
+  交易時間 09:00–13:30；整股 1000 股一張，零股 1–999 股（盤中零股）；買用委賣一價、賣用委買一價成交；漲停買不到、跌停賣不掉。
+"""
+import json, math, os, sys, time, datetime as dt, urllib.request, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LEDGER = os.path.join(HERE, "ledger.json")
+TPE = dt.timezone(dt.timedelta(hours=8))
+UA = {"User-Agent": "Mozilla/5.0", "Referer": "https://mis.twse.com.tw/stock/index.jsp"}
+FEE, MIN_FEE, TAX, TAX_ETF = 0.001425, 20, 0.003, 0.001
+
+def now(): return dt.datetime.now(TPE)
+def get(url, data=None, headers=UA, timeout=20):
+    for i in range(3):
+        try:
+            req = urllib.request.Request(url, data=data, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as r: return r.read().decode("utf-8")
+        except Exception as e:
+            if i == 2: raise
+            time.sleep(1 + i)
+
+def load():
+    if os.path.exists(LEDGER): return json.load(open(LEDGER, encoding="utf-8"))
+    return {"initial": 1000000, "cash": 1000000, "start": now().date().isoformat(), "positions": {}, "trades": [], "journal": [], "equity": [], "realized": 0}
+def save(L):
+    L["updated"] = now().isoformat(timespec="seconds")
+    json.dump(L, open(LEDGER, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+def is_etf(code): return code.startswith("00")
+def fnum(s):
+    try: v = float(str(s).replace(",", "")); return v if v > 0 else None
+    except: return None
+
+def quotes(codes):
+    out = {}
+    for i in range(0, len(codes), 40):
+        part = codes[i:i+40]
+        q = urllib.parse.quote("|".join(f"tse_{c}.tw" for c in part))
+        j = json.loads(get(f"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch={q}&json=1&delay=0&_={int(time.time()*1000)}"))
+        for m in j.get("msgArray", []):
+            asks = [fnum(x) for x in m.get("a", "").split("_") if fnum(x)]
+            bids = [fnum(x) for x in m.get("b", "").split("_") if fnum(x)]
+            prev = fnum(m.get("y"))
+            last = fnum(m.get("z")) or fnum(m.get("pz")) or (asks[0] if asks else None) or prev
+            out[m["c"]] = dict(code=m["c"], name=m.get("n"), last=last, prev=prev, ask=asks[0] if asks else None, bid=bids[0] if bids else None,
+                               up=fnum(m.get("u")), down=fnum(m.get("w")), date=m.get("d"), time=m.get("t"), vol=fnum(m.get("v")))
+    return out
+
+def market_open():
+    t = now()
+    if t.weekday() >= 5: return False, "週末休市"
+    if not (dt.time(9, 0) <= t.time() <= dt.time(13, 30)): return False, "非交易時間（09:00–13:30）"
+    q = quotes(["2330"]).get("2330")
+    if not q or q["date"] != t.strftime("%Y%m%d"): return False, "今日休市（證交所無今日資料）"
+    return True, ""
+
+def fees(side, code, amount):
+    fee = max(MIN_FEE, math.floor(amount * FEE))
+    tax = math.floor(amount * (TAX_ETF if is_etf(code) else TAX)) if side == "賣" else 0
+    return fee, tax
+
+def settle_date(d):
+    n = 0
+    while n < 2:
+        d += dt.timedelta(days=1)
+        if d.weekday() < 5: n += 1
+    return d.isoformat()
+
+def order(side, code, shares, reason):
+    ok, why = market_open()
+    if not ok: sys.exit("不能下單：" + why)
+    L = load(); shares = int(shares)
+    if shares <= 0: sys.exit("股數需 > 0")
+    q = quotes([code]).get(code)
+    if not q or not q["last"]: sys.exit(f"{code} 查無上市報價")
+    pos = L["positions"].get(code)
+    if side == "賣" and (not pos or pos["shares"] < shares): sys.exit("庫存不足")
+    price = q["ask"] if side == "買" else q["bid"]
+    if price is None:
+        sys.exit(("漲停鎖死買不到" if side == "買" else "跌停鎖死賣不掉") if q["last"] in (q["up"], q["down"]) else "無委託價，稍後再試")
+    legs = []
+    lots, odd = divmod(shares, 1000)
+    if lots: legs.append(("整股", lots * 1000))
+    if odd: legs.append(("零股", odd))
+    t = now()
+    for board, n in legs:
+        amount = round(price * n)
+        fee, tax = fees(side, code, amount)
+        net = -(amount + fee) if side == "買" else amount - fee - tax
+        if side == "買" and L["cash"] + net < 0: sys.exit(f"現金不足：需 {amount + fee:,}，可用 {L['cash']:,}")
+        L["cash"] += net
+        tr = dict(id=len(L["trades"]) + 1, time=t.isoformat(timespec="seconds"), side=side, code=code, name=q["name"], board=board,
+                  shares=n, price=price, amount=amount, fee=fee, tax=tax, net=net, settle=settle_date(t.date()), reason=reason)
+        if side == "買":
+            p = L["positions"].setdefault(code, dict(name=q["name"], shares=0, cost=0))
+            p["shares"] += n; p["cost"] += amount + fee
+        else:
+            p = L["positions"][code]
+            c = p["cost"] * n / p["shares"]
+            tr["pnl"] = round(net - c); L["realized"] = L.get("realized", 0) + tr["pnl"]
+            p["cost"] -= c; p["shares"] -= n
+            if p["shares"] == 0: del L["positions"][code]
+        L["trades"].append(tr)
+        print(f"成交 {side}{board} {q['name']}({code}) {n} 股 @ {price}  金額 {amount:,} 手續費 {fee} 稅 {tax} 交割 {net:+,}（{tr['settle']}）")
+    mark(L); save(L)
+
+def mark(L=None, quiet=True):
+    own = L is None
+    L = L or load()
+    codes = list(L["positions"])
+    q = quotes(codes + ["t00"]) if codes else {}
+    mv = sum(L["positions"][c]["shares"] * (q.get(c, {}).get("last") or 0) for c in codes)
+    try: twii = quotes(["t00"]).get("t00", {}).get("last")
+    except Exception: twii = None
+    eq = round(L["cash"] + mv)
+    d = now().date().isoformat()
+    L["equity"] = [e for e in L["equity"] if e["date"] != d] + [dict(date=d, equity=eq, cash=round(L["cash"]), mv=round(mv), twii=twii)]
+    if own: save(L)
+    return eq, mv, q
+
+def status():
+    L = load()
+    eq, mv, q = mark(L); save(L)
+    print(f"總資產 {eq:,}  現金 {round(L['cash']):,}  市值 {round(mv):,}  累計報酬 {(eq / L['initial'] - 1) * 100:+.2f}%  已實現 {L.get('realized', 0):+,}")
+    for c, p in L["positions"].items():
+        last = q.get(c, {}).get("last") or 0
+        val = p["shares"] * last
+        sell_cost = sum(fees("賣", c, val))
+        pnl = val - sell_cost - p["cost"]
+        print(f"  {p['name']}({c}) {p['shares']} 股 成本均價 {p['cost'] / p['shares']:.2f} 現價 {last} 市值 {val:,.0f} 未實現(含賣出費稅) {pnl:+,.0f} ({pnl / p['cost'] * 100:+.2f}%)")
+    print("近期交易:")
+    for t in L["trades"][-8:]: print(f"  {t['time'][:16]} {t['side']} {t['name']} {t['shares']}股 @{t['price']} {t.get('pnl', '')} — {t['reason']}")
+
+# ---------- screening ----------
+def sma(x, n): return sum(x[-n:]) / n if len(x) >= n else None
+def rsi(x, n=14):
+    if len(x) <= n: return None
+    g = l = 0.0
+    for i in range(1, n + 1):
+        d = x[i] - x[i - 1]; g += max(d, 0); l += max(-d, 0)
+    g /= n; l /= n
+    for i in range(n + 1, len(x)):
+        d = x[i] - x[i - 1]; g = (g * (n - 1) + max(d, 0)) / n; l = (l * (n - 1) + max(-d, 0)) / n
+    return 100.0 if l == 0 else 100 - 100 / (1 + g / l)
+def ema(x, n):
+    k = 2 / (n + 1); o = []
+    for i, v in enumerate(x): o.append(v if i == 0 else v * k + o[-1] * (1 - k))
+    return o
+
+def daily(code):
+    j = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{code}.TW?range=1y&interval=1d", headers={"User-Agent": "Mozilla/5.0"}))
+    r = j["chart"]["result"][0]; qq = r["indicators"]["quote"][0]
+    return [(c, h, l, v) for c, h, l, v in zip(qq["close"], qq["high"], qq["low"], qq["volume"]) if c]
+
+def t86_latest():
+    for k in range(0, 8):
+        d = now().date() - dt.timedelta(days=k)
+        if d.weekday() >= 5: continue
+        try:
+            j = json.loads(get(f"https://www.twse.com.tw/rwd/zh/fund/T86?date={d:%Y%m%d}&selectType=ALLBUT0999&response=json"))
+            if j.get("stat") == "OK":
+                f = j["fields"]; i_f = f.index("外陸資買賣超股數(不含外資自營商)"); i_t = f.index("投信買賣超股數")
+                return d, {r[0].strip(): (int(r[i_f].replace(",", "")) // 1000, int(r[i_t].replace(",", "")) // 1000) for r in j["data"]}
+        except Exception: pass
+    return None, {}
+
+def score(code, bars):
+    c = [b[0] for b in bars]; v = [b[3] or 0 for b in bars]
+    if len(c) < 70: return None
+    p = c[-1]; m20, m60 = sma(c, 20), sma(c, 60); m20p = sum(c[-25:-5]) / 20; m240 = sma(c, min(240, len(c)))
+    e12, e26 = ema(c, 12), ema(c, 26); dif = [a - b for a, b in zip(e12, e26)]; dea = ema(dif, 9); hist = [(a - b) * 2 for a, b in zip(dif, dea)]
+    r = rsi(c); s = 50; why = []
+    s += 5 if p > m20 else -5; s += 4 if p > m60 else -4; s += 3 if m20 > m60 else -3; s += 2 if m20 > m20p else -2; s += 4 if p > m240 else -4
+    s += 3 if hist[-1] > 0 else -3
+    if hist[-1] > hist[-2] and hist[-1] > 0: s += 2
+    if r: s += -5 if r >= 80 else -2 if r >= 70 else 3 if r >= 55 else 3 if r <= 25 else -2 if r <= 40 else 0
+    vr = v[-1] / (sum(v[-21:-1]) / 20 or 1)
+    if vr > 1.8: s += 3 if c[-1] >= c[-2] else -4
+    hi = max(b[1] for b in bars[-250:]); lo = min(b[2] for b in bars[-250:])
+    return dict(code=code, score=max(5, min(95, s)), price=round(p, 2), rsi=r and round(r), ma20=round(m20, 2), ma60=round(m60, 2), pos52=round((p - lo) / (hi - lo) * 100) if hi > lo else 50,
+                chg5=round((p / c[-6] - 1) * 100, 1), volr=round(vr, 2))
+
+def screen(n=120):
+    rows = json.loads(get("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL"))
+    rows = [r for r in rows if (len(r["Code"]) == 4 and r["Code"][0] != "0") or r["Code"] in ("0050", "0056", "00878", "00919", "00929", "006208", "00981A")]
+    rows.sort(key=lambda r: -(fnum(r["TradeValue"]) or 0))
+    rows = rows[:int(n)]; names = {r["Code"]: r["Name"] for r in rows}
+    def one(code):
+        try: return score(code, daily(code))
+        except Exception: return None
+    with ThreadPoolExecutor(8) as ex: res = [x for x in ex.map(one, names) if x]
+    d, chips = t86_latest()
+    for x in res:
+        f, t = chips.get(x["code"], (0, 0)); x["foreign"] = f; x["trust"] = t
+        x["score"] += (2 if f > 0 else -2 if f < 0 else 0) + (2 if t > 0 else -2 if t < 0 else 0)
+        x["name"] = names[x["code"]]
+    res.sort(key=lambda x: -x["score"])
+    print(f"掃描 {len(res)} 檔（法人資料日 {d}）。評分最高：")
+    for x in res[:25]: print(f"  {x['score']:3d} {x['name']}({x['code']}) {x['price']} RSI {x['rsi']} 5日 {x['chg5']:+}% 52週位置 {x['pos52']}% 量比 {x['volr']} 外資 {x['foreign']:+} 投信 {x['trust']:+}")
+    print("評分最低：")
+    for x in res[-8:]: print(f"  {x['score']:3d} {x['name']}({x['code']}) {x['price']} RSI {x['rsi']} 5日 {x['chg5']:+}%")
+    L = load()
+    if L["positions"]:
+        print("庫存檢查：")
+        for c in L["positions"]:
+            x = next((y for y in res if y["code"] == c), None) or (lambda s: s and {**s, "name": L["positions"][c]["name"]})(score(c, daily(c)))
+            if x: print(f"  {x['score']:3d} {x.get('name')}({c}) {x['price']} RSI {x['rsi']} 月線 {x['ma20']} 季線 {x['ma60']}")
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a or a[0] == "status": status()
+    elif a[0] == "screen": screen(a[1] if len(a) > 1 else 120)
+    elif a[0] == "quote": print(json.dumps(quotes(a[1:]), ensure_ascii=False, indent=1))
+    elif a[0] in ("buy", "sell"): order("買" if a[0] == "buy" else "賣", a[1], a[2], " ".join(a[3:]) or "—")
+    elif a[0] == "journal":
+        L = load(); d = now().date().isoformat()
+        L["journal"] = [j for j in L["journal"] if j["date"] != d] + [dict(date=d, text=" ".join(a[1:]))]; save(L)
+    elif a[0] == "mark": print(mark()[0])
+    else: print(__doc__)
