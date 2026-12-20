@@ -1,1 +1,1 @@
-{"version":"1.3","notes":"新增「模擬交易」折頁：Claude 以虛擬 100 萬操盤上市股，可看總資產、損益、庫存與交易紀錄","apk":"StockRadar.apk","size":18137658,"sha256":"114901c4ca0592b64dece9ecb00d0ff0cc2dd7dfa7734a0e732c79af64f2dee4"}
+{"version":"1.3.1","notes":"模擬交易：庫存顯示張數與買入價，交易紀錄改為固定欄位","apk":"StockRadar.apk","size":18137658,"sha256":"b87446dd88894185f395ee8f2798a7c609aa7b1981f28dfc0da840b170bea278"}
