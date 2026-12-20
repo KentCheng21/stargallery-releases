@@ -9,6 +9,7 @@
   python3 trade.py sell CODE SHARES "理由"
   python3 trade.py journal "今日觀點"
   python3 trade.py mark                # 以現價更新今日資產曲線
+  python3 trade.py review              # 檢討：每筆交易至今 vs 加權指數，判對錯
 規則（比照台股）:
   手續費 0.1425%，無條件捨去，每筆最低 20 元；證交稅 賣出 0.3%（ETF 0.1%）；T+2 交割（帳上預先扣款）。
   交易時間 09:00–13:30；整股 1000 股一張，零股 1–999 股（盤中零股）；買用委賣一價、賣用委買一價成交；漲停買不到、跌停賣不掉。
@@ -96,6 +97,8 @@ def order(side, code, shares, reason):
     if lots: legs.append(("整股", lots * 1000))
     if odd: legs.append(("零股", odd))
     t = now()
+    try: twii = quotes(["t00"]).get("t00", {}).get("last")
+    except Exception: twii = None
     for board, n in legs:
         amount = round(price * n)
         fee, tax = fees(side, code, amount)
@@ -103,7 +106,7 @@ def order(side, code, shares, reason):
         if side == "買" and L["cash"] + net < 0: sys.exit(f"現金不足：需 {amount + fee:,}，可用 {L['cash']:,}")
         L["cash"] += net
         tr = dict(id=len(L["trades"]) + 1, time=t.isoformat(timespec="seconds"), side=side, code=code, name=q["name"], board=board,
-                  shares=n, price=price, amount=amount, fee=fee, tax=tax, net=net, settle=settle_date(t.date()), reason=reason)
+                  shares=n, price=price, amount=amount, fee=fee, tax=tax, net=net, settle=settle_date(t.date()), reason=reason, twii=twii)
         if side == "買":
             p = L["positions"].setdefault(code, dict(name=q["name"], shares=0, cost=0))
             p["shares"] += n; p["cost"] += amount + fee
@@ -219,6 +222,29 @@ def screen(n=120):
             x = next((y for y in res if y["code"] == c), None) or (lambda s: s and {**s, "name": L["positions"][c]["name"]})(score(c, daily(c)))
             if x: print(f"  {x['score']:3d} {x.get('name')}({c}) {x['price']} RSI {x['rsi']} 月線 {x['ma20']} 季線 {x['ma60']}")
 
+def review():
+    """每筆交易至今的結果：個股漲跌 vs 加權指數，判定對錯，供找原因寫進 lessons.md。"""
+    L = load()
+    if not L["trades"]: print("尚無交易"); return
+    codes = sorted({t["code"] for t in L["trades"]})
+    q = quotes(codes + ["t00"]); tw = q.get("t00", {}).get("last")
+    eqtw = {e["date"]: e.get("twii") for e in L["equity"]}
+    print(f"加權指數現在 {tw}")
+    for t in L["trades"]:
+        last = q.get(t["code"], {}).get("last")
+        base = t.get("twii") or eqtw.get(t["time"][:10])
+        if not last: continue
+        r = (last / t["price"] - 1) * 100
+        m = (tw / base - 1) * 100 if tw and base else 0.0
+        ex = r - m
+        good = ex > 0 if t["side"] == "買" else ex < 0
+        days = (now().date() - dt.date.fromisoformat(t["time"][:10])).days
+        print(f"#{t['id']} {t['time'][:16]} {t['side']} {t['name']}({t['code']}) @{t['price']} → {last}  個股 {r:+.2f}% 大盤 {m:+.2f}% 超額 {ex:+.2f}%  {days}天  {'✓ 對' if good else '✗ 錯'}")
+        print(f"    理由：{t['reason']}")
+    for c, p in L["positions"].items():
+        last = q.get(c, {}).get("last")
+        if last: print(f"庫存 {p['name']}({c}) 成本 {p['cost']/p['shares']:.2f} 現價 {last} 報酬 {(last*p['shares']/p['cost']-1)*100:+.2f}%")
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if not a or a[0] == "status": status()
@@ -228,5 +254,6 @@ if __name__ == "__main__":
     elif a[0] == "journal":
         L = load(); d = now().date().isoformat()
         L["journal"] = [j for j in L["journal"] if j["date"] != d] + [dict(date=d, text=" ".join(a[1:]))]; save(L)
+    elif a[0] == "review": review()
     elif a[0] == "mark": print(mark()[0])
     else: print(__doc__)
