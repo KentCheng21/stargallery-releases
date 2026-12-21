@@ -231,12 +231,13 @@ PLAN_KEYS = ("技術面", "籌碼面", "基本面", "消息面", "國際盤", "�
 def plan_add(items):
     """每筆預告欄位：side 買/賣、code、shares、limit（限價：買進≤／賣出≥）、cond（觸發條件）、when（預計時間）、
     term 期別（近期＝今日或下一個交易日要做；中期＝1–4 週內、等條件；遠期＝1–3 個月以上的布局或目標）、
-    until（有效至 YYYY-MM-DD）、batch（如「第1批／共3批」）、stop、target、why{技術面,籌碼面,基本面,消息面,國際盤,風險}、summary（一句話）。"""
+    until（有效至 YYYY-MM-DD）、batch（如「第1批／共3批」）、stop、target、why{技術面,籌碼面,基本面,消息面,國際盤,風險}、summary（一句話）、
+    scores{技術面,籌碼面,基本面,消息面,國際盤: −3～+3 對該股偏空／偏多的程度（不是對這筆交易）, 風險: −1 低／−2 中／−3 高}。"""
     L = load(); P = L.setdefault("plans", [])
     if isinstance(items, dict): items = [items]
     q = quotes([i["code"] for i in items])
     for it in items:
-        for k in ("side", "code", "shares", "limit", "cond", "until", "why", "term"):
+        for k in ("side", "code", "shares", "limit", "cond", "until", "why", "term", "scores"):
             if k not in it: sys.exit(f"預告缺少欄位 {k}")
         it = dict(it); it["id"] = max([p["id"] for p in P] + [0]) + 1
         it["created"] = now().isoformat(timespec="seconds"); it["status"] = "待執行"
