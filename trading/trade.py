@@ -11,6 +11,7 @@
   python3 trade.py mark                # 以現價更新今日資產曲線
   python3 trade.py plan add < plan.json  # 新增交易預告（JSON 物件或陣列，欄位見 plan_add）
   python3 trade.py plan list           # 列出待執行預告與即時價、是否觸發
+  python3 trade.py plan adjust ID '{"limit":..,"term":"近期"}' "原因"  # 滾動調整，保留調整紀錄
   python3 trade.py plan close ID 狀態 "說明" [交易編號]  # 狀態：已成交／已取消／已過期／部分成交
   python3 trade.py review              # 檢討：每筆交易至今 vs 加權指數，判對錯
 規則（比照台股）:
@@ -229,12 +230,13 @@ PLAN_KEYS = ("技術面", "籌碼面", "基本面", "消息面", "國際盤", "�
 
 def plan_add(items):
     """每筆預告欄位：side 買/賣、code、shares、limit（限價：買進≤／賣出≥）、cond（觸發條件）、when（預計時間）、
+    term 期別（近期＝今日或下一個交易日要做；中期＝1–4 週內、等條件；遠期＝1–3 個月以上的布局或目標）、
     until（有效至 YYYY-MM-DD）、batch（如「第1批／共3批」）、stop、target、why{技術面,籌碼面,基本面,消息面,國際盤,風險}、summary（一句話）。"""
     L = load(); P = L.setdefault("plans", [])
     if isinstance(items, dict): items = [items]
     q = quotes([i["code"] for i in items])
     for it in items:
-        for k in ("side", "code", "shares", "limit", "cond", "until", "why"):
+        for k in ("side", "code", "shares", "limit", "cond", "until", "why", "term"):
             if k not in it: sys.exit(f"預告缺少欄位 {k}")
         it = dict(it); it["id"] = max([p["id"] for p in P] + [0]) + 1
         it["created"] = now().isoformat(timespec="seconds"); it["status"] = "待執行"
@@ -252,8 +254,18 @@ def plan_list():
         x = q.get(p["code"]) or {}; last = x.get("last")
         hit = last is not None and (last <= p["limit"] if p["side"] == "買" else last >= p["limit"])
         exp = p["until"] < today
-        print(f"#{p['id']} {p['side']} {p['name']}({p['code']}) {p['shares']} 股 限價 {p['limit']} 現價 {last} 委買 {x.get('bid')} 委賣 {x.get('ask')} "
+        print(f"[{p.get('term', '?')}] #{p['id']} {p['side']} {p['name']}({p['code']}) {p['shares']} 股 限價 {p['limit']} 現價 {last} 委買 {x.get('bid')} 委賣 {x.get('ask')} "
               f"{'【已觸價】' if hit else ''}{'【已過期】' if exp else ''} 條件：{p['cond']} 停損 {p.get('stop')} 目標 {p.get('target')}")
+
+def plan_adjust(pid, changes, note):
+    L = load()
+    for p in L.get("plans", []):
+        if p["id"] == int(pid):
+            before = {k: p.get(k) for k in changes}
+            p.update(changes)
+            p.setdefault("history", []).append(dict(time=now().isoformat(timespec="seconds"), before=before, after=changes, note=note))
+            save(L); print(f"#{pid} 調整 {before} → {changes}：{note}"); return
+    sys.exit("找不到預告 #" + str(pid))
 
 def plan_close(pid, status, note, trade_id=None):
     L = load()
@@ -300,6 +312,7 @@ if __name__ == "__main__":
     elif a[0] == "plan":
         if a[1] == "add": plan_add(json.load(sys.stdin))
         elif a[1] == "list": plan_list()
+        elif a[1] == "adjust": plan_adjust(a[2], json.loads(a[3]), a[4] if len(a) > 4 else "")
         elif a[1] == "close": plan_close(a[2], a[3], a[4] if len(a) > 4 else "", a[5] if len(a) > 5 else None)
     elif a[0] == "mark": print(mark()[0])
     else: print(__doc__)
