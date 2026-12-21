@@ -9,6 +9,9 @@
   python3 trade.py sell CODE SHARES "理由"
   python3 trade.py journal "今日觀點"
   python3 trade.py mark                # 以現價更新今日資產曲線
+  python3 trade.py plan add < plan.json  # 新增交易預告（JSON 物件或陣列，欄位見 plan_add）
+  python3 trade.py plan list           # 列出待執行預告與即時價、是否觸發
+  python3 trade.py plan close ID 狀態 "說明" [交易編號]  # 狀態：已成交／已取消／已過期／部分成交
   python3 trade.py review              # 檢討：每筆交易至今 vs 加權指數，判對錯
 規則（比照台股）:
   手續費 0.1425%，無條件捨去，每筆最低 20 元；證交稅 賣出 0.3%（ETF 0.1%）；T+2 交割（帳上預先扣款）。
@@ -222,6 +225,45 @@ def screen(n=120):
             x = next((y for y in res if y["code"] == c), None) or (lambda s: s and {**s, "name": L["positions"][c]["name"]})(score(c, daily(c)))
             if x: print(f"  {x['score']:3d} {x.get('name')}({c}) {x['price']} RSI {x['rsi']} 月線 {x['ma20']} 季線 {x['ma60']}")
 
+PLAN_KEYS = ("技術面", "籌碼面", "基本面", "消息面", "國際盤", "風險")
+
+def plan_add(items):
+    """每筆預告欄位：side 買/賣、code、shares、limit（限價：買進≤／賣出≥）、cond（觸發條件）、when（預計時間）、
+    until（有效至 YYYY-MM-DD）、batch（如「第1批／共3批」）、stop、target、why{技術面,籌碼面,基本面,消息面,國際盤,風險}、summary（一句話）。"""
+    L = load(); P = L.setdefault("plans", [])
+    if isinstance(items, dict): items = [items]
+    q = quotes([i["code"] for i in items])
+    for it in items:
+        for k in ("side", "code", "shares", "limit", "cond", "until", "why"):
+            if k not in it: sys.exit(f"預告缺少欄位 {k}")
+        it = dict(it); it["id"] = max([p["id"] for p in P] + [0]) + 1
+        it["created"] = now().isoformat(timespec="seconds"); it["status"] = "待執行"
+        it.setdefault("name", (q.get(it["code"]) or {}).get("name", it["code"]))
+        it["ref"] = (q.get(it["code"]) or {}).get("last")
+        P.append(it)
+        print(f"預告 #{it['id']} {it['side']} {it['name']}({it['code']}) {it['shares']} 股 限價 {it['limit']}（{it['cond']}）至 {it['until']}")
+    save(L)
+
+def plan_list():
+    L = load(); P = [p for p in L.get("plans", []) if p["status"] in ("待執行", "部分成交")]
+    if not P: print("沒有待執行的預告"); return
+    q = quotes(sorted({p["code"] for p in P})); today = now().date().isoformat()
+    for p in P:
+        x = q.get(p["code"]) or {}; last = x.get("last")
+        hit = last is not None and (last <= p["limit"] if p["side"] == "買" else last >= p["limit"])
+        exp = p["until"] < today
+        print(f"#{p['id']} {p['side']} {p['name']}({p['code']}) {p['shares']} 股 限價 {p['limit']} 現價 {last} 委買 {x.get('bid')} 委賣 {x.get('ask')} "
+              f"{'【已觸價】' if hit else ''}{'【已過期】' if exp else ''} 條件：{p['cond']} 停損 {p.get('stop')} 目標 {p.get('target')}")
+
+def plan_close(pid, status, note, trade_id=None):
+    L = load()
+    for p in L.get("plans", []):
+        if p["id"] == int(pid):
+            p["status"] = status; p["result"] = note; p["closed"] = now().isoformat(timespec="seconds")
+            if trade_id: p.setdefault("trades", []).append(int(trade_id))
+            save(L); print(f"#{pid} → {status}"); return
+    sys.exit("找不到預告 #" + str(pid))
+
 def review():
     """每筆交易至今的結果：個股漲跌 vs 加權指數，判定對錯，供找原因寫進 lessons.md。"""
     L = load()
@@ -255,5 +297,9 @@ if __name__ == "__main__":
         L = load(); d = now().date().isoformat()
         L["journal"] = [j for j in L["journal"] if j["date"] != d] + [dict(date=d, text=" ".join(a[1:]))]; save(L)
     elif a[0] == "review": review()
+    elif a[0] == "plan":
+        if a[1] == "add": plan_add(json.load(sys.stdin))
+        elif a[1] == "list": plan_list()
+        elif a[1] == "close": plan_close(a[2], a[3], a[4] if len(a) > 4 else "", a[5] if len(a) > 5 else None)
     elif a[0] == "mark": print(mark()[0])
     else: print(__doc__)
