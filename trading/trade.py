@@ -13,6 +13,7 @@
   python3 trade.py plan list           # 列出待執行預告與即時價、是否觸發
   python3 trade.py plan adjust ID '{"limit":..,"term":"近期"}' "原因"  # 滾動調整，保留調整紀錄
   python3 trade.py plan close ID 狀態 "說明" [交易編號]  # 狀態：已成交／已取消／已過期／部分成交
+  python3 trade.py check CODE          # 下單前重新驗證：法人最近 3 日、相對大盤強弱、同業族群、短線過熱（12/22 健鼎檢討新增）
   python3 trade.py review              # 檢討：每筆交易至今 vs 加權指數，判對錯
 規則（比照台股）:
   手續費 0.1425%，無條件捨去，每筆最低 20 元；證交稅 賣出 0.3%（ETF 0.1%）；T+2 交割（帳上預先扣款）。
@@ -278,6 +279,72 @@ def plan_close(pid, status, note, trade_id=None):
             save(L); print(f"#{pid} → {status}"); return
     sys.exit("找不到預告 #" + str(pid))
 
+PEERS = {  # 同業族群：族群領頭羊重挫時，個股很難獨強
+    "PCB": ["3044", "2383", "3037", "8046", "3189", "6213", "2368", "3715"],
+    "半導體": ["2330", "2454", "2303", "3711", "2379"],
+    "電信": ["2412", "3045", "4904"],
+    "網通": ["6285", "2345", "3704", "5388"],
+}
+
+def t86_days(n=3):
+    out = []
+    for k in range(0, 12):
+        d = now().date() - dt.timedelta(days=k)
+        if d.weekday() >= 5: continue
+        try:
+            j = json.loads(get(f"https://www.twse.com.tw/rwd/zh/fund/T86?date={d:%Y%m%d}&selectType=ALLBUT0999&response=json"))
+            if j.get("stat") == "OK":
+                f = j["fields"]; i_f = f.index("外陸資買賣超股數(不含外資自營商)"); i_t = f.index("投信買賣超股數"); i_a = f.index("三大法人買賣超股數")
+                out.append((d, {r[0].strip(): tuple(int(r[i].replace(",", "")) // 1000 for i in (i_f, i_t, i_a)) for r in j["data"]}))
+                if len(out) >= n: break
+        except Exception: pass
+    return out
+
+def check(code, quiet=False):
+    """回傳警示清單；≥2 個警示就不執行買進預告（或只買一半並寫明原因）。"""
+    warn, info = [], []
+    bars = daily(code); cl = [b[0] for b in bars]
+    tw = json.loads(get("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=1mo&interval=1d", headers={"User-Agent": "Mozilla/5.0"}))
+    twc = [c for c in tw["chart"]["result"][0]["indicators"]["quote"][0]["close"] if c]
+    q = quotes([code, "t00"]); last = (q.get(code) or {}).get("last") or cl[-1]
+    tlast = (q.get("t00") or {}).get("last") or twc[-1]; tprev = (q.get("t00") or {}).get("prev") or twc[-2]
+    prev = (q.get(code) or {}).get("prev") or cl[-2]
+    # 1. 前一交易日相對強弱
+    s1 = (prev / cl[-3] - 1) * 100 if len(cl) > 3 else 0; m1 = (tprev / twc[-3] - 1) * 100 if len(twc) > 3 else 0
+    info.append(f"前一日 個股 {s1:+.1f}% vs 大盤 {m1:+.1f}%")
+    if m1 > 1 and s1 - m1 < -2: warn.append(f"大盤大漲 {m1:+.1f}% 時個股只有 {s1:+.1f}%，相對弱勢（可能有人趁強出貨）")
+    # 2. 今日大盤與個股
+    s0 = (last / prev - 1) * 100; m0 = (tlast / tprev - 1) * 100
+    info.append(f"今日 個股 {s0:+.1f}% vs 大盤 {m0:+.1f}%")
+    if m0 < -1: warn.append(f"大盤當下 {m0:+.1f}%，跌逾 1%")
+    # 3. 法人最近 3 日
+    days = t86_days(3); ch = [(d, t.get(code)) for d, t in days if t.get(code)]
+    if ch:
+        info.append("法人（張）" + "；".join(f"{d:%m/%d} 外{x[0]:+,} 投{x[1]:+,} 合{x[2]:+,}" for d, x in ch))
+        if ch[0][1][2] < 0: warn.append(f"最近一日（{ch[0][0]:%m/%d}）三大法人轉賣超 {ch[0][1][2]:,} 張")
+        if ch[0][1][1] < 0 and any(x[1] > 0 for _, x in ch[1:]): warn.append("投信由買轉賣")
+    # 4. 短線過熱
+    if len(cl) > 21:
+        g5 = (last / cl[-6] - 1) * 100; ma20 = sum(cl[-20:]) / 20; hi20 = max(cl[-20:])
+        info.append(f"5 日 {g5:+.1f}%，距月線 {ma20:.1f} {(last / ma20 - 1) * 100:+.1f}%")
+        if g5 > 10 and last > ma20 * 1.04: warn.append(f"5 日漲 {g5:.1f}% 且高於月線 {(last / ma20 - 1) * 100:.1f}%，過熱，等回月線附近")
+    # 5. 同業族群
+    for name, peers in PEERS.items():
+        if code in peers:
+            pq = quotes([p for p in peers if p != code]); ch = []
+            for p, x in pq.items():
+                if x.get("last") and x.get("prev"): ch.append((x["name"], (x["last"] / x["prev"] - 1) * 100))
+            if ch:
+                ch.sort(key=lambda t: t[1]); avg = sum(c for _, c in ch) / len(ch)
+                info.append(f"{name}族群平均 {avg:+.1f}%（最弱 {ch[0][0]} {ch[0][1]:+.1f}%）")
+                if avg < -2 or ch[0][1] < -6: warn.append(f"{name}族群轉弱：平均 {avg:+.1f}%，{ch[0][0]} {ch[0][1]:+.1f}%")
+    if not quiet:
+        print(f"== {code} 下單前檢查")
+        for i in info: print("  ・" + i)
+        for w in warn: print("  ⚠ " + w)
+        print("  結論：" + ("可執行" if not warn else "只買一半" if len(warn) == 1 else "暫停執行，寫明原因"))
+    return warn
+
 def review():
     """每筆交易至今的結果：個股漲跌 vs 加權指數，判定對錯，供找原因寫進 lessons.md。"""
     L = load()
@@ -311,6 +378,7 @@ if __name__ == "__main__":
         L = load(); d = now().date().isoformat()
         L["journal"] = [j for j in L["journal"] if j["date"] != d] + [dict(date=d, text=" ".join(a[1:]))]; save(L)
     elif a[0] == "review": review()
+    elif a[0] == "check": [check(c) for c in a[1:]]
     elif a[0] == "plan":
         if a[1] == "add": plan_add(json.load(sys.stdin))
         elif a[1] == "list": plan_list()
