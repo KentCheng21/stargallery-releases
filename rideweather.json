@@ -1,7 +1,7 @@
 {
- "version": "1.5.2",
- "notes": "鏡頭地圖可疊雷達回波（左上角「疊雷達」），跟著地圖縮放",
+ "version": "1.5.3",
+ "notes": "更新提示橫幅移到畫面最頂端，字更大",
  "apk": "RideWeather.apk",
  "size": 18732341,
- "sha256": "925b98b28357fd9ba0f726f9c0050933e4c410d36b3cdd0c135f42d458782fbf"
+ "sha256": "3ae4c516cc63189b5988c850d201fad07c19c680abb5535a9fc06a1e5ae0f254"
 }
