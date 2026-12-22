@@ -15,6 +15,9 @@
   python3 trade.py plan close ID 狀態 "說明" [交易編號]  # 狀態：已成交／已取消／已過期／部分成交
   python3 trade.py check CODE          # 下單前重新驗證：法人最近 3 日、相對大盤強弱、同業族群、短線過熱（12/22 健鼎檢討新增）
   python3 trade.py review              # 檢討：每筆交易至今 vs 加權指數，判對錯
+  python3 trade.py track sync          # 讀使用者在 App「自選追蹤」的清單（共用後台），更新技術／籌碼數據，列出待分析
+  python3 trade.py track set CODE '{"stance":"偏多","action":"分批布局","summary":"…","scores":{..},"why":{..},"levels":{"buy":..,"stop":..,"target":..}}' "今日重點"
+                                       # 寫入滾動分析（每天一筆紀錄，同日覆蓋）；追蹤股優先列入交易預告
 規則（比照台股）:
   手續費 0.1425%，無條件捨去，每筆最低 20 元；證交稅 賣出 0.3%（ETF 0.1%）；T+2 交割（帳上預先扣款）。
   交易時間 09:00–13:30；整股 1000 股一張，零股 1–999 股（盤中零股）；買用委賣一價、賣用委買一價成交；漲停買不到、跌停賣不掉。
@@ -27,6 +30,10 @@ LEDGER = os.path.join(HERE, "ledger.json")
 TPE = dt.timezone(dt.timedelta(hours=8))
 UA = {"User-Agent": "Mozilla/5.0", "Referer": "https://mis.twse.com.tw/stock/index.jsp"}
 FEE, MIN_FEE, TAX, TAX_ETF = 0.001425, 20, 0.003, 0.001
+
+BACKEND = "https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec"
+BKEY = "dcc389454491c11b2a7a6912"
+OTC = set()   # 上櫃代號（報價用 otc_，Yahoo 用 .TWO）
 
 def now(): return dt.datetime.now(TPE)
 def get(url, data=None, headers=UA, timeout=20):
@@ -54,7 +61,7 @@ def quotes(codes):
     out = {}
     for i in range(0, len(codes), 40):
         part = codes[i:i+40]
-        q = urllib.parse.quote("|".join(f"tse_{c}.tw" for c in part))
+        q = urllib.parse.quote("|".join(f"{'otc' if c in OTC else 'tse'}_{c}.tw" for c in part))
         j = json.loads(get(f"https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch={q}&json=1&delay=0&_={int(time.time()*1000)}"))
         for m in j.get("msgArray", []):
             asks = [fnum(x) for x in m.get("a", "").split("_") if fnum(x)]
@@ -169,7 +176,7 @@ def ema(x, n):
     return o
 
 def daily(code):
-    j = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{code}.TW?range=1y&interval=1d", headers={"User-Agent": "Mozilla/5.0"}))
+    j = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{code}.{'TWO' if code in OTC else 'TW'}?range=1y&interval=1d", headers={"User-Agent": "Mozilla/5.0"}))
     r = j["chart"]["result"][0]; qq = r["indicators"]["quote"][0]
     return [(c, h, l, v) for c, h, l, v in zip(qq["close"], qq["high"], qq["low"], qq["volume"]) if c]
 
@@ -368,6 +375,52 @@ def review():
         last = q.get(c, {}).get("last")
         if last: print(f"庫存 {p['name']}({c}) 成本 {p['cost']/p['shares']:.2f} 現價 {last} 報酬 {(last*p['shares']/p['cost']-1)*100:+.2f}%")
 
+def track_remote():
+    s = get(f"{BACKEND}?key={BKEY}&type=kv_get&app=StockRadar&name=track.json&t={int(time.time())}", headers={"User-Agent": "Mozilla/5.0"}).strip()
+    if s == "none": return []
+    if s.startswith("<") or s.startswith("error"): raise RuntimeError("後台讀取失敗：" + s[:80])
+    return json.loads(s).get("list", [])
+
+def track_sync():
+    items = track_remote()
+    L = load(); T = L.setdefault("track", {})
+    codes = [i["c"] for i in items]
+    for c in list(T):
+        if c not in codes: del T[c]
+    for i in items:
+        if i.get("m") == "otc": OTC.add(i["c"])
+    if not items:
+        save(L); print("自選追蹤清單是空的"); return
+    d, chips = t86_latest(); q = quotes(codes)
+    print(f"自選追蹤 {len(items)} 檔（法人資料日 {d}）。這些要優先分析並優先考慮列入交易預告：")
+    for i in items:
+        c = i["c"]
+        x = T.setdefault(c, {"history": []})
+        x.update(name=i.get("n") or x.get("name") or c, added=i.get("added", ""), tradable=i.get("m", "tse") == "tse")
+        try: s = score(c, daily(c)) or {}
+        except Exception as e: s = {}; print(f"  {c} 走勢讀取失敗：{e}")
+        f, t = chips.get(c, (None, None)); last = (q.get(c) or {}).get("last") or s.get("price")
+        x["metrics"] = {k: v for k, v in dict(score=s.get("score"), price=last, rsi=s.get("rsi"), pos52=s.get("pos52"), chg5=s.get("chg5"),
+                                               ma20=s.get("ma20"), ma60=s.get("ma60"), volr=s.get("volr"), foreign=f, trust=t).items() if v is not None}
+        pl = [p for p in L.get("plans", []) if p["code"] == c and p["status"] in ("待執行", "部分成交")]
+        pos = L["positions"].get(c)
+        m = x["metrics"]
+        print(f"  {x['name']}({c}){'' if x['tradable'] else ' 上櫃・只分析'} 現價 {last} 技術 {m.get('score')} RSI {m.get('rsi')} 52週 {m.get('pos52')}% 5日 {m.get('chg5')}% "
+              f"月線 {m.get('ma20')} 季線 {m.get('ma60')} 外資 {f} 投信 {t}"
+              + (f" 庫存 {pos['shares']} 股" if pos else "") + (" 預告 " + ",".join(f"#{p['id']}{p['side']}≤{p['limit']}" if p['side'] == '買' else f"#{p['id']}{p['side']}{p['limit']}" for p in pl) if pl else "")
+              + f"  上次分析 {x.get('updated', '—')[:16]} {x.get('stance', '')}{x.get('action', '')}")
+    save(L)
+
+def track_set(code, ch, note):
+    L = load(); x = L.setdefault("track", {}).get(code)
+    if x is None: print(f"{code} 不在追蹤清單，先跑 track sync"); return
+    for k in ("stance", "action", "summary", "scores", "why", "levels"):
+        if k in ch: x[k] = ch[k]
+    x["updated"] = now().isoformat(timespec="seconds"); d = now().date().isoformat()
+    h = dict(date=d, stance=x.get("stance", ""), action=x.get("action", ""), price=(x.get("metrics") or {}).get("price"), note=note)
+    x["history"] = [e for e in x.get("history", []) if e["date"] != d] + [h]
+    save(L); print(f"已更新 {x['name']}({code})：{x.get('stance')} {x.get('action')}")
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if not a or a[0] == "status": status()
@@ -385,4 +438,7 @@ if __name__ == "__main__":
         elif a[1] == "adjust": plan_adjust(a[2], json.loads(a[3]), a[4] if len(a) > 4 else "")
         elif a[1] == "close": plan_close(a[2], a[3], a[4] if len(a) > 4 else "", a[5] if len(a) > 5 else None)
     elif a[0] == "mark": print(mark()[0])
+    elif a[0] == "track":
+        if a[1] == "sync": track_sync()
+        elif a[1] == "set": track_set(a[2], json.loads(a[3]), a[4] if len(a) > 4 else "")
     else: print(__doc__)
