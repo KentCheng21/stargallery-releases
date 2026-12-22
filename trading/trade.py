@@ -396,7 +396,7 @@ def track_sync():
     for i in items:
         c = i["c"]
         x = T.setdefault(c, {"history": []})
-        x.update(name=i.get("n") or x.get("name") or c, added=i.get("added", ""), tradable=i.get("m", "tse") == "tse")
+        x.update(name=(i.get("n") or "").rstrip("*") or x.get("name") or c, added=i.get("added", ""), tradable=i.get("m", "tse") == "tse")
         try: s = score(c, daily(c)) or {}
         except Exception as e: s = {}; print(f"  {c} 走勢讀取失敗：{e}")
         f, t = chips.get(c, (None, None)); last = (q.get(c) or {}).get("last") or s.get("price")
@@ -413,7 +413,7 @@ def track_sync():
         r = get(f"{BACKEND}?key={BKEY}&type=kv_get&app=StockRadar&name=analyze_request.json&t={int(time.time())}", headers={"User-Agent": "Mozilla/5.0"}).strip()
         if r.startswith("{"):
             r = json.loads(r); last = L.get("track_request_seen", "")
-            if r.get("at", "") > last:
+            if r.get("codes") and r.get("at", "") > last:
                 print(f"★ 使用者 {r['at'][5:16].replace('T', ' ')} 在 App 按了「立即分析」：{', '.join(r.get('codes', []))} → 這次要完整重新分析這些股票並用 track set 更新")
                 L["track_request_seen"] = r["at"]
     except Exception: pass
