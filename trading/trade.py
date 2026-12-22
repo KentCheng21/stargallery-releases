@@ -409,6 +409,14 @@ def track_sync():
               f"月線 {m.get('ma20')} 季線 {m.get('ma60')} 外資 {f} 投信 {t}"
               + (f" 庫存 {pos['shares']} 股" if pos else "") + (" 預告 " + ",".join(f"#{p['id']}{p['side']}≤{p['limit']}" if p['side'] == '買' else f"#{p['id']}{p['side']}{p['limit']}" for p in pl) if pl else "")
               + f"  上次分析 {x.get('updated', '—')[:16]} {x.get('stance', '')}{x.get('action', '')}")
+    try:
+        r = get(f"{BACKEND}?key={BKEY}&type=kv_get&app=StockRadar&name=analyze_request.json&t={int(time.time())}", headers={"User-Agent": "Mozilla/5.0"}).strip()
+        if r.startswith("{"):
+            r = json.loads(r); last = L.get("track_request_seen", "")
+            if r.get("at", "") > last:
+                print(f"★ 使用者 {r['at'][5:16].replace('T', ' ')} 在 App 按了「立即分析」：{', '.join(r.get('codes', []))} → 這次要完整重新分析這些股票並用 track set 更新")
+                L["track_request_seen"] = r["at"]
+    except Exception: pass
     save(L)
 
 def track_set(code, ch, note):
