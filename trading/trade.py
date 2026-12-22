@@ -16,7 +16,7 @@
   python3 trade.py check CODE          # 下單前重新驗證：法人最近 3 日、相對大盤強弱、同業族群、短線過熱（12/22 健鼎檢討新增）
   python3 trade.py review              # 檢討：每筆交易至今 vs 加權指數，判對錯
   python3 trade.py track sync          # 讀使用者在 App「自選追蹤」的清單（共用後台），更新技術／籌碼數據，列出待分析
-  python3 trade.py track set CODE '{"stance":"偏多","action":"分批布局","summary":"…","scores":{..},"why":{..},"levels":{"buy":..,"stop":..,"target":..}}' "今日重點"
+  python3 trade.py track set CODE '{"stance":"偏多","action":"分批布局","summary":"…","scores":{..},"why":{..},"levels":{"buy":..,"stop":..,"target":..},"refs":[{"k":"台指期","t":"夜盤 …"}]}' "今日重點"
                                        # 寫入滾動分析（每天一筆紀錄，同日覆蓋）；追蹤股優先列入交易預告
 規則（比照台股）:
   手續費 0.1425%，無條件捨去，每筆最低 20 元；證交稅 賣出 0.3%（ETF 0.1%）；T+2 交割（帳上預先扣款）。
@@ -381,6 +381,34 @@ def track_remote():
     if s.startswith("<") or s.startswith("error"): raise RuntimeError("後台讀取失敗：" + s[:80])
     return json.loads(s).get("list", [])
 
+NEWS_Q = {"0050": "0050 元大台灣50", "2330": "台積電", "2412": "中華電", "2327": "國巨"}
+def gnews(q, days=5, n=6):
+    import re, html, email.utils
+    x = get("https://news.google.com/rss/search?q=" + urllib.parse.quote(q + f" when:{days}d") + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant", headers={"User-Agent": "Mozilla/5.0"})
+    out = []
+    for it in re.findall(r"<item>(.*?)</item>", x, re.S)[:n]:
+        t = html.unescape(re.search(r"<title>(.*?)</title>", it, re.S).group(1))
+        src = re.search(r"<source[^>]*>(.*?)</source>", it, re.S); src = html.unescape(src.group(1)) if src else ""
+        if src and t.endswith(" - " + src): t = t[: -len(src) - 3]
+        t = t.strip().split("\n")[0][:80]
+        pd = re.search(r"<pubDate>(.*?)</pubDate>", it); d = email.utils.parsedate_to_datetime(pd.group(1)).astimezone(TPE).isoformat(timespec="minutes") if pd else ""
+        out.append(dict(k="新聞", t=t, s=src, d=d))
+    return out
+
+def market_refs():
+    refs = []
+    for sym, nm in (("^SOX", "費城半導體"), ("^IXIC", "那斯達克"), ("^GSPC", "標普500"), ("TSM", "台積電ADR"), ("^VIX", "VIX")):
+        try:
+            j = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=5d&interval=1d", headers={"User-Agent": "Mozilla/5.0"}))
+            c = [v for v in j["chart"]["result"][0]["indicators"]["quote"][0]["close"] if v]
+            refs.append(dict(k="美股", t=f"{nm} {c[-1]:,.1f}（前日 {(c[-1]/c[-2]-1)*100:+.1f}%，5 日 {(c[-1]/c[0]-1)*100:+.1f}%）"))
+        except Exception: pass
+    try:
+        q = quotes(["t00"]).get("t00") or {}
+        if q.get("last") and q.get("prev"): refs.append(dict(k="台股", t=f"加權指數 {q['last']:,.0f}（{(q['last']/q['prev']-1)*100:+.2f}%）"))
+    except Exception: pass
+    return refs
+
 def track_sync():
     items = track_remote()
     L = load(); T = L.setdefault("track", {})
@@ -392,6 +420,11 @@ def track_sync():
     if not items:
         save(L); print("自選追蹤清單是空的"); return
     d, chips = t86_latest(); q = quotes(codes)
+    days = t86_days(3); mrefs = market_refs()
+    try: pe = {r["Code"]: r for r in json.loads(get("https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL"))}
+    except Exception: pe = {}
+    try: rev = {r.get("公司代號"): r for r in json.loads(get("https://openapi.twse.com.tw/v1/opendata/t187ap05_L"))}
+    except Exception: rev = {}
     print(f"自選追蹤 {len(items)} 檔（法人資料日 {d}）。這些要優先分析並優先考慮列入交易預告：")
     for i in items:
         c = i["c"]
@@ -402,6 +435,19 @@ def track_sync():
         f, t = chips.get(c, (None, None)); last = (q.get(c) or {}).get("last") or s.get("price")
         x["metrics"] = {k: v for k, v in dict(score=s.get("score"), price=last, rsi=s.get("rsi"), pos52=s.get("pos52"), chg5=s.get("chg5"),
                                                ma20=s.get("ma20"), ma60=s.get("ma60"), volr=s.get("volr"), foreign=f, trust=t).items() if v is not None}
+        refs = []
+        try: refs += gnews(NEWS_Q.get(c) or f"{x['name']} {c}")
+        except Exception: pass
+        refs += mrefs
+        ch3 = [(dd, t.get(c)) for dd, t in days if t.get(c)]
+        if ch3: refs.append(dict(k="法人", t="；".join(f"{dd:%m/%d}({'一二三四五六日'[dd.weekday()]}) 外資{v[0]:+,} 投信{v[1]:+,} 合計{v[2]:+,} 張" for dd, v in ch3)))
+        p_, r_ = pe.get(c, {}), rev.get(c, {})
+        if p_.get("PEratio"): refs.append(dict(k="基本面", t=f"本益比 {p_['PEratio']}、殖利率 {p_.get('DividendYield')}%、股價淨值比 {p_.get('PBratio')}"))
+        if r_.get("資料年月"):
+            try: refs.append(dict(k="基本面", t=f"{r_['資料年月'][:-2]}/{r_['資料年月'][-2:]} 月營收 年增 {float(r_['營業收入-去年同月增減(%)']):+.1f}%、累計年增 {float(r_['累計營業收入-前期比較增減(%)']):+.1f}%"))
+            except Exception: pass
+        if s: refs.append(dict(k="技術面", t=f"收 {s.get('price')}、月線 {s.get('ma20')}、季線 {s.get('ma60')}、RSI {s.get('rsi')}、52 週位置 {s.get('pos52')}%、5 日 {s.get('chg5'):+}%、量比 {s.get('volr')}"))
+        x["auto_refs"] = refs
         pl = [p for p in L.get("plans", []) if p["code"] == c and p["status"] in ("待執行", "部分成交")]
         pos = L["positions"].get(c)
         m = x["metrics"]
@@ -424,6 +470,9 @@ def track_set(code, ch, note):
     if x is None: print(f"{code} 不在追蹤清單，先跑 track sync"); return
     for k in ("stance", "action", "summary", "scores", "why", "levels"):
         if k in ch: x[k] = ch[k]
+    # 參考資料：track sync 自動收集的新聞／美股／法人／基本面／技術面，加上分析時另外參考的（ch["refs"]，如台指夜盤、法說會、同業）
+    x["refs"] = x.get("auto_refs", []) + ch.get("refs", [])
+    x["refs_at"] = now().isoformat(timespec="minutes")
     x["updated"] = now().isoformat(timespec="seconds"); d = now().date().isoformat()
     h = dict(date=d, stance=x.get("stance", ""), action=x.get("action", ""), price=(x.get("metrics") or {}).get("price"), note=note)
     x["history"] = [e for e in x.get("history", []) if e["date"] != d] + [h]
