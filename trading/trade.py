@@ -231,7 +231,7 @@ PLAN_KEYS = ("技術面", "籌碼面", "基本面", "消息面", "國際盤", "�
 def plan_add(items):
     """每筆預告欄位：side 買/賣、code、shares、limit（限價：買進≤／賣出≥）、cond（觸發條件）、when（預計時間）、
     term 期別（近期＝今日或下一個交易日要做；中期＝1–4 週內、等條件；遠期＝1–3 個月以上的布局或目標）、
-    until（有效至 YYYY-MM-DD）、batch（如「第1批／共3批」）、stop、target、why{技術面,籌碼面,基本面,消息面,國際盤,風險}、summary（一句話）、
+    until（有效至 YYYY-MM-DD）、batch（如「第1批／共3批」）、stop、target、why{技術面,籌碼面,基本面,消息面,國際盤,風險}、summary（一句話）、kind（停損賣單填 "stop"：價格 ≤ limit 才觸發）、
     scores{技術面,籌碼面,基本面,消息面,國際盤: −3～+3 對該股偏空／偏多的程度（不是對這筆交易）, 風險: −1 低／−2 中／−3 高}。"""
     L = load(); P = L.setdefault("plans", [])
     if isinstance(items, dict): items = [items]
@@ -253,7 +253,8 @@ def plan_list():
     q = quotes(sorted({p["code"] for p in P})); today = now().date().isoformat()
     for p in P:
         x = q.get(p["code"]) or {}; last = x.get("last")
-        hit = last is not None and (last <= p["limit"] if p["side"] == "買" else last >= p["limit"])
+        below = p["side"] == "買" or p.get("kind") == "stop"   # 停損賣單：跌到限價以下才觸發
+        hit = last is not None and (last <= p["limit"] if below else last >= p["limit"])
         exp = p["until"] < today
         print(f"[{p.get('term', '?')}] #{p['id']} {p['side']} {p['name']}({p['code']}) {p['shares']} 股 限價 {p['limit']} 現價 {last} 委買 {x.get('bid')} 委賣 {x.get('ask')} "
               f"{'【已觸價】' if hit else ''}{'【已過期】' if exp else ''} 條件：{p['cond']} 停損 {p.get('stop')} 目標 {p.get('target')}")
