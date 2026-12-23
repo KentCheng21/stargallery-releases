@@ -375,6 +375,30 @@ def review():
         last = q.get(c, {}).get("last")
         if last: print(f"庫存 {p['name']}({c}) 成本 {p['cost']/p['shares']:.2f} 現價 {last} 報酬 {(last*p['shares']/p['cost']-1)*100:+.2f}%")
 
+def t86_publish(n=5):
+    """把最近 n 個交易日的三大法人（全部上市股，精簡版）存到 trading/t86/，App 連不上證交所時用這份。"""
+    d0 = os.path.join(HERE, "t86"); os.makedirs(d0, exist_ok=True); got = 0
+    for k in range(0, 12):
+        d = now().date() - dt.timedelta(days=k)
+        if d.weekday() >= 5: continue
+        fn = os.path.join(d0, f"{d:%Y%m%d}.json")
+        if os.path.exists(fn): got += 1
+        else:
+            try:
+                time.sleep(2.2)
+                j = json.loads(get(f"https://www.twse.com.tw/rwd/zh/fund/T86?date={d:%Y%m%d}&selectType=ALLBUT0999&response=json"))
+                if j.get("stat") != "OK": continue
+                f = j["fields"]; ix = lambda name: f.index(name)
+                iF, iD, iT, iE, iA = ix("外陸資買賣超股數(不含外資自營商)"), ix("外資自營商買賣超股數"), ix("投信買賣超股數"), ix("自營商買賣超股數"), ix("三大法人買賣超股數")
+                n_ = lambda v: int(v.replace(",", ""))
+                rows = [[r[0].strip(), n_(r[iF]) + n_(r[iD]), n_(r[iT]), n_(r[iE]), n_(r[iA])] for r in j["data"]]
+                json.dump({"stat": "OK", "date": f"{d:%Y%m%d}", "fields": ["證券代號", "外陸資買賣超股數", "投信買賣超股數", "自營商買賣超股數", "三大法人買賣超股數"], "data": rows},
+                          open(fn, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+                got += 1
+            except Exception as e: print(f"T86 {d} 失敗：{e}")
+        if got >= n: break
+    for old in sorted(os.listdir(d0))[:-10]: os.remove(os.path.join(d0, old))
+
 def track_remote():
     s = get(f"{BACKEND}?key={BKEY}&type=kv_get&app=StockRadar&name=track.json&t={int(time.time())}", headers={"User-Agent": "Mozilla/5.0"}).strip()
     if s == "none": return []
@@ -410,6 +434,8 @@ def market_refs():
     return refs
 
 def track_sync():
+    try: t86_publish()
+    except Exception as e: print("T86 備份失敗：", e)
     items = track_remote()
     L = load(); T = L.setdefault("track", {})
     codes = [i["c"] for i in items]
