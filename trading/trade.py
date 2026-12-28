@@ -37,12 +37,12 @@ OTC = set()   # 上櫃代號（報價用 otc_，Yahoo 用 .TWO）
 
 def now(): return dt.datetime.now(TPE)
 def get(url, data=None, headers=UA, timeout=20):
-    for i in range(3):
+    for i in range(6):
         try:
             req = urllib.request.Request(url, data=data, headers=headers)
             with urllib.request.urlopen(req, timeout=timeout) as r: return r.read().decode("utf-8")
         except Exception as e:
-            if i == 2: raise
+            if i == 5: raise
             time.sleep(1 + i)
 
 def load():
