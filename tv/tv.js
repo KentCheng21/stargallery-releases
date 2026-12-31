@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.2',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.3',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
 const DEF={style:'film',sec:8,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on'};
 const OPT={style:['播放樣式',{film:'電影感全螢幕',frame:'白邊相框',collage:'多張拼貼'}],sec:['每張停留',{5:'5 秒',8:'8 秒',12:'12 秒',20:'20 秒',60:'1 分鐘'}],order:['播放順序',{time:'依拍攝時間',random:'隨機'}],video:['影片',{on:'一起播放',off:'略過'}],vmax:['影片長度',{15:'最多 15 秒',30:'最多 30 秒',60:'最多 1 分鐘',0:'播完整段'}],music:['背景音樂',{mix:'輪流播放',piano:'溫柔鋼琴',guzheng:'輕快古箏',uke:'晴天烏克麗麗',off:'關閉'}],vol:['音樂音量',{20:'小',50:'中',80:'大'}],cap:['日期與地點',{on:'顯示',off:'隱藏'}]};
@@ -62,7 +62,7 @@ function focus(){const l=fs();l.forEach((e,i)=>e.classList.toggle('on',i===foc))
 document.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('#home .f,#album .f,#bar button');if(!b)return;const i=fs().indexOf(b);if(i>=0&&i!==foc){foc=i;focus()}});
 
 /* ---- 設定列 ---- */
-function bar(){const b=$('#bar');barFrom=view==='bar'?barFrom:{view,foc};b.textContent='';for(const[k,[n,o]]of Object.entries(OPT)){const e=el('button'),s=el('small'),v=el('b');s.textContent=n;v.textContent=o[S[k]]||S[k];e.append(s,v);e.onclick=()=>{const q=Object.keys(o).sort((x,y)=>isNaN(x)?0:(+x||1e9)-(+y||1e9)),n=q[(q.indexOf(String(S[k]))+1)%q.length];S[k]=typeof DEF[k]==='number'?+n:n;v.textContent=o[n];save(k)};b.append(e)}b.hidden=false;view='bar';foc=0;focus()}
+function bar(){const b=$('#bar');$('#msg').hidden=true;barFrom=view==='bar'?barFrom:{view,foc};b.textContent='';if(barFrom.view==='play')for(const[n,t,f]of[['播放','繼續播放',()=>unbar()],['播放','從頭播放',()=>{unbar();S.order='time';save('order');start(CUR)}],['離開','回到縮圖',()=>{unbar();stop()}],['離開','回到首頁',()=>{unbar();stop();toHome()}]]){const e=el('button'),s=el('small'),v=el('b');s.textContent=n;v.textContent=t;e.append(s,v);e.onclick=f;b.append(e)}for(const[k,[n,o]]of Object.entries(OPT)){const e=el('button'),s=el('small'),v=el('b');s.textContent=n;v.textContent=o[S[k]]||S[k];e.append(s,v);e.onclick=()=>{const q=Object.keys(o).sort((x,y)=>isNaN(x)?0:(+x||1e9)-(+y||1e9)),n=q[(q.indexOf(String(S[k]))+1)%q.length];S[k]=typeof DEF[k]==='number'?+n:n;v.textContent=o[n];save(k)};b.append(e)}b.hidden=false;view='bar';foc=0;focus()}
 function unbar(){$('#bar').hidden=true;view=barFrom.view;foc=barFrom.foc;if(view!=='play')focus()}
 function save(k){localStorage.ktvSet=JSON.stringify(S);clearTimeout(save.t);save.t=setTimeout(()=>call({type:'tv_set',settings:S}).catch(()=>{}),4000);if(k==='music'){mus.k=null;mus.play()}if(k==='vol')mus.a.volume=S.vol/100;if(k==='order'&&P.on)order();if(k==='cap'&&P.on)caption(P.cur)}
 
@@ -76,7 +76,7 @@ mus.a.onended=()=>{mus.n++;mus.k=null;mus.a.removeAttribute('src');mus.play()};
 const P={on:false,l:[],i:0,pause:false,vid:null,g:0,cur:[]};
 const wake=()=>P.wake&&P.wake();
 function order(){const c=P.l[P.i];P.l=P.src.filter(x=>S.video==='on'||!x.v);if(S.order==='random')for(let i=P.l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P.l[i],P.l[j]]=[P.l[j],P.l[i]]}P.i=Math.max(0,P.l.indexOf(c))}
-function start(a,x){P.src=a.items;P.i=0;P.l=x?[x]:[];order();if(!P.l.length)return say('這本相簿只有影片，請到播放設定把影片改成「一起播放」');P.on=true;P.pause=false;P.jump=0;P.cur=x?[x]:[];$('#stage').textContent='';screen('play');mus.play();run(++P.g)}
+function start(a,x){if(P.on){P.g++;P.on=false;if(P.vid)P.vid()}P.src=a.items;P.i=0;P.l=x?[x]:[];order();if(!P.l.length)return say('這本相簿只有影片，請到播放設定把影片改成「一起播放」');setTimeout(()=>{if(P.on)say('按「返回」回到縮圖，按往下鍵開啟選單',5000)},600);P.on=true;P.pause=false;P.jump=0;P.cur=x?[x]:[];$('#stage').textContent='';screen('play');mus.play();run(++P.g)}
 function stop(){P.on=false;P.g++;wake();if(P.vid)P.vid();mus.stop();$('#vid').classList.remove('on');album(CUR,Math.max(0,CUR.items.indexOf(P.cur[0])))}
 const hold=async(ms,g)=>{let t=0;while(g===P.g&&P.on&&!P.jump&&(t<ms||P.pause||view==='bar')){const a=performance.now();await new Promise(r=>{P.wake=r;setTimeout(r,200)});if(!P.pause&&view!=='bar')t+=performance.now()-a}};
 function take(){const x=P.l[P.i];if(!x||x.v)return[x];const n=S.style==='collage'?4:(x.h>x.w?2:1),o=[x];for(let k=1;o.length<n&&P.i+k<P.l.length;k++){const y=P.l[P.i+k];if(y.v||(S.style!=='collage'&&!(y.h>y.w)))break;o.push(y)}return o}
@@ -88,10 +88,14 @@ async function run(g){let bad=0;const his=[];
   if(g!==P.g)return;trim();
   if(P.jump<0)P.i=his.length?his.pop():Math.max(0,i0-1);else{his.push(i0);if(his.length>200)his.shift();P.i=i0+s.length;if(P.i>=P.l.length){P.i=0;if(S.order==='random')order()}}}}
 let flip=0;
+/* 拼貼：試過所有左右、上下的切法，挑最能填滿畫面的一種；每張都保持原比例，不裁切 */
+function tile(r){const G=14,W=1920-G,H=1080-G,all=(i,j)=>{if(i===j)return[{a:r[i],k:i}];const o=[];for(let m=i;m<j;m++)for(const A of all(i,m))for(const B of all(m+1,j))o.push({a:A.a+B.a,d:'h',A,B},{a:1/(1/A.a+1/B.a),d:'v',A,B});return o};
+ const out=t=>{const c=[],w=Math.min(W,H*t.a),h=w/t.a,put=(n,x,y,w,h)=>{if(n.d==='h'){const q=w*n.A.a/n.a;put(n.A,x,y,q,h);put(n.B,x+q,y,w-q,h)}else if(n.d){const q=h*n.a/n.A.a;put(n.A,x,y,w,q);put(n.B,x,y+q,w,h-q)}else{let p=w-G,q=p/n.a;if(q>h-G){q=h-G;p=q*n.a}c.push([n.k,x+(w-p)/2,y+(h-q)/2,p,q])}};put(t,(1920-w)/2,(1080-h)/2,w,h);return c};
+ let best=null,sc=-1;for(const t of all(0,r.length-1)){const c=out(t),z=c.map(q=>q[3]*q[4]),v=z.reduce((x,y)=>x+y)/2073600+.6*Math.min(...z)*z.length/2073600;if(v>sc){sc=v;best=c}}return best}
 async function slide(s){const e=el('div','sl'),im=await Promise.all(s.map(x=>img(x)));flip^=1;const t=S.sec+3;
- if(S.style==='collage'&&im.length>2){e.classList.add('col');const R=im.length===3?[[0,0,1200,1080],[1210,0,710,535],[1210,545,710,535]]:[[0,0,1150,720],[1160,0,760,535],[1160,545,760,535],[0,730,1150,350]];const o=im.map((x,i)=>i).sort((a,b)=>im[b].naturalWidth/im[b].naturalHeight-im[a].naturalWidth/im[a].naturalHeight),slot=im.length===4?[3,0,1,2]:[0,1,2];o.forEach((k,j)=>{const[x,y,w,h]=R[slot[j]],i=im[k];i.style.cssText=`left:${flip&&im.length===3?1920-x-w:x}px;top:${y}px;width:${w}px;height:${h}px;transition-delay:${j*.35}s`;e.append(i)})}
+ if(S.style==='collage'&&im.length>1){e.classList.add('col');for(const[k,x,y,w,h]of tile(im.map(i=>i.naturalWidth/i.naturalHeight))){const i=im[k];i.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;transition-delay:${k*.3}s`;e.append(i)}}
  else if(S.style!=='film'){e.classList.add('mat');const n=im.length,W=(1920-160-(n-1)*70)/n,H=900;im.forEach((i,k)=>{const r=i.naturalWidth/i.naturalHeight,h=Math.min(H,(W-52)/r+52),w=(h-52)*r+52,p=el('div','pic');p.style.cssText=`width:${w}px;height:${h}px;left:${80+k*(W+70)+(W-w)/2}px;top:${(1080-h)/2-14}px;transform:rotate(${n>1?(k?1.2:-1.2):0}deg)`;p.append(i);e.append(p)})}
- else{const r=im[0].naturalWidth/im[0].naturalHeight;if(im.length===1&&r>1.25&&r<2.4){im[0].className='fill';im[0].style.animation=`z${flip+1} ${t}s linear both`;e.append(im[0])}else{const b=im[0].cloneNode();b.className='blur';e.append(b);im.forEach((i,k)=>{i.className='fit';if(im.length>1)i.style.cssText=`left:${k*960}px;width:960px;padding:0 10px`;e.append(i)})}}
+ else{const r=im[0].naturalWidth/im[0].naturalHeight;if(im.length===1&&r>1.6&&r<1.95){im[0].className='fill';im[0].style.animation=`z${flip+1} ${t}s linear both`;e.append(im[0])}else{const b=im[0].cloneNode();b.className='blur';e.append(b);im.forEach((i,k)=>{i.className='fit';if(im.length>1)i.style.cssText=`left:${k*960}px;width:960px;padding:0 10px`;else i.style.animation=`z3 ${t}s linear both`;e.append(i)})}}
  return e}
 function show(e,s){const st=$('#stage');st.append(e);e.offsetWidth;e.classList.add('in');const old=[...st.children].slice(0,-1);setTimeout(()=>old.forEach(o=>o.remove()),1700);document.body.classList.toggle('lite',S.style!=='film');caption(s)}
 function caption(s){P.cur=s;const c=$('#cap');c.hidden=S.cap==='off'||!s.length||!s[0].d;if(c.hidden)return;const pl=[...new Set(s.map(x=>x.p).filter(Boolean))].join('、'),d=[...new Set(s.map(x=>day(x.d)))];c.children[0].textContent=pl||d[0];c.children[1].textContent=pl?(d.length>1?`${d[0]} 到 ${d[d.length-1]}`:d[0]):''}
@@ -139,9 +143,13 @@ async function play1(x,g,mode,L){
  finally{dead=true;mp.stop();v.pause();v.onerror=null;EV.forEach(n=>v.removeEventListener(n,onev));v.classList.remove('on');v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}}
 
 /* ---- 遙控器 ---- */
-function back(){if(view==='bar')unbar();else if(view==='play')stop();else if(view==='album'){foc=Math.max(0,ALB.findIndex(a=>a.id===CUR.id));home()}else if(window.top!==window||/webOS\.TV|Web0S/.test(navigator.userAgent)){if(back.t&&Date.now()-back.t<3500)window.close();else{back.t=Date.now();say('再按一次「返回」離開',3000)}}}
+function back(){if(view==='bar')unbar();else if(view==='play')stop();else if(view==='album')toHome();else if(back.t&&Date.now()-back.t<3500){leave=true;window.close();history.back()}else{back.t=Date.now();say('再按一次「返回」離開',3000)}}
+const toHome=()=>{foc=Math.max(0,ALB.findIndex(a=>a.id===CUR.id));home()};
+/* 電視瀏覽器的返回鍵會直接回上一頁，這裡攔下來改成程式內的返回；同一次按鍵只處理一次 */
+let leave=false,kt=0;const once=()=>{const n=Date.now();if(n-kt<350)return;kt=n;back()},trap=()=>{if(!history.state||!history.state.k)history.pushState({k:1},'')};
+addEventListener('popstate',()=>{if(leave)return;history.pushState({k:1},'');once()});trap();
 document.addEventListener('keydown',e=>{const k=e.keyCode,dx=k===37?-1:k===39?1:0,dy=k===38?-1:k===40?1:0;
- if(k===461||k===27||k===8){e.preventDefault();return back()}if(!dx&&!dy&&![13,32,415,19,413].includes(k))return;e.preventDefault();
+ if(k===461||k===27||k===8){e.preventDefault();return once()}if(!dx&&!dy&&![13,32,415,19,413].includes(k))return;e.preventDefault();
  if(view==='play'){if(dx){P.jump=dx;P.pause=false;flash(dx>0?'下一張':'上一張');wake()}else if(k===413)stop();else if(dy>0)bar();else if(dy<0){S.cap=S.cap==='on'?'off':'on';save('cap')}else if(!e.repeat){P.pause=k===415?false:k===19?true:!P.pause;flash(P.pause?'暫停':'繼續');P.pause?mus.a.pause():mus.play();wake()}return}
  const l=fs();if(k===13||k===32){if(!e.repeat&&l[foc])l[foc].click();return}
  let n=foc;if(view==='bar'){n+=dx+dy*4;if(n>=l.length||n<0)n=foc}else if(view==='home'){const z=ALB.length;if(dy<0)n=z;else if(foc===z)n=dy>0||dx<0?Math.max(0,home.f||0):z;else n=Math.max(0,Math.min(z-1,foc+dx));if(n===z)home.f=foc===z?home.f:foc}

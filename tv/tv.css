@@ -26,9 +26,9 @@ h1{font-size:44px;font-weight:700;letter-spacing:.12em}#dial{display:block;width
 .sl{opacity:0;transition:opacity var(--k)}.sl.in{opacity:1}
 .blur{position:absolute;inset:-60px;width:2040px;height:1200px;object-fit:cover;filter:blur(38px) brightness(.5)}
 .fit{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-@keyframes z1{from{transform:scale(1)}to{transform:scale(1.09) translate(1.2%,-1%)}}@keyframes z2{from{transform:scale(1.09) translate(-1.2%,1%)}to{transform:scale(1)}}
+@keyframes z1{from{transform:scale(1)}to{transform:scale(1.09) translate(1.2%,-1%)}}@keyframes z3{from{transform:scale(.95)}to{transform:scale(1)}}@keyframes z2{from{transform:scale(1.09) translate(-1.2%,1%)}to{transform:scale(1)}}
 .mat{background:linear-gradient(135deg,#4b3a2b,#2a2019)}.pic{position:absolute;background:#fdfaf3;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.55)}.pic img{display:block;width:100%;height:100%;object-fit:cover}
-.col{background:#fdfaf3}.col img{position:absolute;object-fit:cover;opacity:0;transition:opacity 1s}.col.in img{opacity:1}
+.col{background:#1d1610}.col img{position:absolute;opacity:0;transition:opacity 1s}.col.in img{opacity:1}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2;visibility:hidden}#vid.on{visibility:visible}
 #cap{position:absolute;left:80px;bottom:64px;z-index:3;text-shadow:0 2px 12px #000,0 0 3px #000}#cap b{display:block;font-size:46px}#cap span{font-size:32px}
 .lite #cap{background:rgba(20,16,12,.72);padding:14px 26px;border-radius:12px;left:48px;bottom:40px}
@@ -37,3 +37,4 @@ h1{font-size:44px;font-weight:700;letter-spacing:.12em}#dial{display:block;width
 #bar{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:44px 80px 56px;background:rgba(20,16,12,.94);display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
 #bar button{padding:18px 26px;border-radius:14px;background:rgba(251,244,232,.1)}#bar small{display:block;font-size:26px;color:var(--dim)}#bar b{font-size:34px}#bar button.on{background:var(--gold);color:#1b1408}#bar button.on small{color:#4a380f}
 #msg{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);z-index:20;background:#fdfaf3;color:#231a10;padding:22px 44px;border-radius:14px;max-width:1500px;text-align:center}
+#play:not([hidden])~#msg{top:52px;bottom:auto;font-size:28px;padding:14px 34px}
