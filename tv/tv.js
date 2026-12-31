@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.4',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.5',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
 const DEF={style:'film',sec:8,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on'};
 const OPT={style:['播放樣式',{film:'電影感全螢幕',frame:'白邊相框',collage:'多張拼貼'}],sec:['每張停留',{5:'5 秒',8:'8 秒',12:'12 秒',20:'20 秒',60:'1 分鐘'}],order:['播放順序',{time:'依拍攝時間',random:'隨機'}],video:['影片',{on:'一起播放',off:'略過'}],vmax:['影片長度',{15:'最多 15 秒',30:'最多 30 秒',60:'最多 1 分鐘',0:'播完整段'}],music:['背景音樂',{mix:'輪流播放',piano:'溫柔鋼琴',guzheng:'輕快古箏',uke:'晴天烏克麗麗',off:'關閉'}],vol:['音樂音量',{20:'小',50:'中',80:'大'}],cap:['日期與地點',{on:'顯示',off:'隱藏'}]};
@@ -161,7 +161,7 @@ $('#play').onclick=()=>{P.pause=!P.pause;flash(P.pause?'暫停':'繼續');P.paus
 
 /* ---- 啟動 ---- */
 {let t='';for(let i=0;i<60;i++){const a=i*Math.PI/30,q=i%5===0,r=q?158:168;if(i%15)t+=`<line x1="${Math.sin(a)*r}" y1="${-Math.cos(a)*r}" x2="${Math.sin(a)*172}" y2="${-Math.cos(a)*172}" stroke-width="${q?6:2}"/>`;else t+=`<text x="${Math.sin(a)*150}" y="${-Math.cos(a)*150}">${i/5||12}</text>`}$('#ticks').innerHTML=t}
-const tick=()=>{const d=new Date,h=d.getHours(),m=d.getMinutes(),s=d.getSeconds(),r=(i,a)=>$(i).setAttribute('transform',`rotate(${a})`);r('#sh',s*6);r('#mh',m*6+s/10);r('#hh',h%12*30+m/2);const t=`${h}:${String(m).padStart(2,'0')}`;if($('#pclock').textContent!==t){$('#pclock').textContent=t;$('#date').textContent=`${d.getMonth()+1}月${d.getDate()}日`;const w=el('small');w.textContent=`${d.getFullYear()}年　星期${wd[d.getDay()]}`;$('#date').append(w)}setTimeout(tick,1000-d.getMilliseconds())};tick();
+const tick=()=>{const d=new Date,h=d.getHours(),m=d.getMinutes(),s=d.getSeconds(),r=(i,a)=>$(i).setAttribute('transform',`rotate(${a})`);r('#sh',s*6);r('#mh',m*6+s/10);r('#hh',h%12*30+m/2);const t=`${h}:${String(m).padStart(2,'0')}`;if(tick.t!==t){tick.t=t;$('#date').textContent=`${d.getMonth()+1}月${d.getDate()}日`;const w=el('small');w.textContent=`${d.getFullYear()}年　星期${wd[d.getDay()]}`;$('#date').append(w)}setTimeout(tick,1000-d.getMilliseconds())};tick();
 async function boot(){for(;;)try{const j=await call({type:'tv_hello'});if(j.ok){tok=j.token;root=j.folder;S={...DEF,...j.settings};break}if(j.error!=='pair')throw Error(j.error);screen('pair');$('#code').textContent=j.code;await sleep(5000)}catch(e){say('連不上雲端：'+e.message+'。正在重試',9000);await sleep(8000)}
  screen('home');$('#hero h2').textContent='讀取中';for(;;)try{await load();break}catch(e){say('讀取相簿失敗：'+e.message+'。正在重試',9000);await sleep(8000)}home();
  setInterval(async()=>{if(view!=='home')return;try{const a=JSON.stringify(ALB),c=ALB[foc]&&ALB[foc].id;await load();if(view==='home'&&JSON.stringify(ALB)!==a){const i=ALB.findIndex(x=>x.id===c);if(i>=0)foc=i;home()}}catch{}},60000);

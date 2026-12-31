@@ -32,7 +32,6 @@ h1{font-size:44px;font-weight:700;letter-spacing:.12em}#dial{display:block;width
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:2;visibility:hidden}#vid.on{visibility:visible}
 #cap{position:absolute;left:80px;bottom:64px;z-index:3;text-shadow:0 2px 12px #000,0 0 3px #000}#cap b{display:block;font-size:46px}#cap span{font-size:32px}
 .lite #cap{background:rgba(20,16,12,.72);padding:14px 26px;border-radius:12px;left:48px;bottom:40px}
-#pclock{position:absolute;right:80px;top:56px;z-index:3;font-size:52px;font-variant-numeric:tabular-nums;text-shadow:0 2px 12px #000,0 0 3px #000}
 #state{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;font-size:56px;background:rgba(0,0,0,.66);padding:22px 48px;border-radius:18px;opacity:0;transition:opacity .3s}#state.on{opacity:1}
 #bar{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:44px 80px 56px;background:rgba(20,16,12,.94);display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
 #bar button{padding:18px 26px;border-radius:14px;background:rgba(251,244,232,.1)}#bar small{display:block;font-size:26px;color:var(--dim)}#bar b{font-size:34px}#bar button.on{background:var(--gold);color:#1b1408}#bar button.on small{color:#4a380f}
