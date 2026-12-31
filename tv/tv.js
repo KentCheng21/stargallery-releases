@@ -1,11 +1,11 @@
 'use strict';
-const VER='1.9',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.10',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
-const DEF={style:'film',sec:8,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on'};
-const SONGS={jasmine:['茉莉花','長笛與豎琴'],rain:['山城細雨','尺八與古箏'],guzheng:['輕快古箏','五聲小調'],prelude:['C 大調前奏曲','巴哈，鋼琴'],piano:['溫柔鋼琴','安靜抒情'],dawn:['晨光','鋼琴與弦樂'],canon:['卡農','弦樂合奏'],minuet:['小步舞曲','音樂盒'],greensleeves:['綠袖子','吉他與長笛'],auld:['友誼萬歲','小提琴與鋼琴'],grace:['奇異恩典','大提琴與鋼琴'],roadtrip:['公路旅行','木吉他與口哨'],uke:['晴天烏克麗麗','輕鬆活潑'],seaside:['海邊午後','巴薩諾瓦'],cafe:['街角咖啡館','爵士鋼琴'],nightdrive:['夜車','慵懶電鋼琴']};
+const DEF={style:'film',sec:5,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on'};
+const SONGS={entertainer:['The Entertainer','電影《刺激》的爵士鋼琴'],cancan:['康康舞曲','熱鬧輕快'],turkish:['土耳其進行曲','莫札特'],danube:['藍色多瑙河','華爾滋，電影《2001 太空漫遊》'],spring:['四季：春','韋瓦第'],mountain:['山魔王的宮殿','俏皮，愈來愈熱鬧'],saints:['聖者的行進','紐奧良爵士'],susanna:['噢！蘇珊娜','斑鳩琴與口琴'],daisy:['黛西・貝爾','雙人自行車之歌'],clock:['古老的大鐘','音樂盒與吉他'],ode:['快樂頌','流行版'],cucaracha:['蟑螂歌','拉丁節奏'],jingle:['聖誕鈴聲','歡樂版'],maple:['楓葉爵士樂','鋼琴'],canon:['卡農','弦樂合奏'],minuet:['小步舞曲','音樂盒'],jasmine:['茉莉花','長笛與豎琴'],uke:['晴天烏克麗麗','輕鬆活潑'],roadtrip:['公路旅行','木吉他與口哨'],seaside:['海邊午後','巴薩諾瓦'],cafe:['街角咖啡館','爵士鋼琴']};
 /* 選單：左邊分類，右邊選項。每組 = [設定名稱, 小標題, [[值, 名稱, 說明]…]] */
 const MENU=[['播放樣式',[['style','',[['film','電影感全螢幕','照片鋪滿畫面，緩慢移動'],['frame','白邊相框','像裱框的作品'],['collage','多張拼貼','一次看幾張，不裁切']]]]],
- ['播放速度',[['sec','每張照片停留',[[5,'5 秒'],[8,'8 秒'],[12,'12 秒'],[20,'20 秒'],[60,'1 分鐘']]]]],
+ ['播放速度',[['sec','每張照片停留',[[2,'2 秒'],[3,'3 秒'],[5,'5 秒'],[10,'10 秒']]]]],
  ['播放順序',[['order','',[['time','依拍攝時間','從最早的照片開始'],['random','隨機','每次順序都不同']]]]],
  ['影片',[['video','播放照片時',[['on','影片一起播放'],['off','略過影片']]],['vmax','每段影片播多久',[[15,'15 秒'],[30,'30 秒'],[60,'1 分鐘'],[0,'播完整段']]]]],
  ['背景音樂',[['music','',[['mix','全部輪流播放','每首播完換下一首'],['off','不播音樂',''],...Object.entries(SONGS).map(([k,v])=>[k,...v])]]]],
@@ -60,7 +60,7 @@ function home(){
  ALB.forEach((a,i)=>{const b=el('button','card f'),k=el('i'),t=el('b'),s=el('small');t.textContent=a.name;s.textContent=cnt(a);b.append(k,t,s);b.onclick=()=>{foc=i;album(a)};g.append(b);const c=cover(a);if(c)thumb(c,k)});
  foc=Math.max(0,Math.min(foc,ALB.length-1));focus()}
 /* 相簿內頁：0~2 是上方按鈕，3 以後是縮圖 */
-function album(a,at){CUR=a;screen('album');$('#album h2').textContent=a.name;const g=$('#thumbs');g.textContent='';a.items.forEach((x,i)=>{const b=el('button',x.v?'th f v':'th f');b.onclick=()=>{foc=i+3;start(a,x)};g.append(b)});g.scrollTop=0;foc=at===undefined?0:at+3;focus()}
+function album(a,at){CUR=a;screen('album');$('#album h2').textContent=a.name;const g=$('#thumbs');g.textContent='';a.items.forEach((x,i)=>{const b=el('button',x.v?'th f v':'th f');if(x.h>x.w)b.style.backgroundPosition='50% 18%';b.onclick=()=>{foc=i+3;start(a,x)};g.append(b)});g.scrollTop=0;foc=at===undefined?3:at+3;focus()}
 function lazy(){const g=$('#thumbs'),r=Math.max(0,(page.n||0)-1)*PG;for(let i=0;i<g.children.length;i++){const e=g.children[i],n=i>=r&&i<r+60;if(n&&!e.dataset.t&&!e.style.backgroundImage)thumb(CUR.items[i],e);else if(!n){e.style.backgroundImage='';delete e.dataset.t}}
  if(tm.size>240){const keep=new Set(CUR.items.slice(r,r+60).map(x=>x.id));for(const[k,u]of tm){if(tm.size<=160)break;if(!keep.has(k)){URL.revokeObjectURL(u);tm.delete(k)}}}}
 const fs=()=>view==='album'?[...document.querySelectorAll('#album .f')]:[...document.querySelectorAll('#home .f')];
@@ -72,9 +72,9 @@ let mx=-99,my=-99;document.addEventListener('mousemove',e=>{if(Math.hypot(e.clie
  if(view==='ask'){const b=t.closest('#ask button');if(b){foc=b.id==='ayes'?1:0;aFoc()}return}
  if(view==='bar'){const b=t.closest('#bopt button');if(b){const i=bo().indexOf(b);if(!bside||i!==foc){bside=1;foc=i;bfoc(true)}}return}
  const b=t.closest('#home .f,#album .f');if(!b)return;const i=fs().indexOf(b);if(i>=0&&i!==foc){foc=i;focus(true)}});
-/* 縮圖一頁 18 張，整頁翻；滾輪、上下一頁按鈕、方向鍵都能翻 */
-const PG=18,pages=()=>Math.max(1,Math.ceil(CUR.items.length/PG));
-function page(n){n=Math.max(0,Math.min(pages()-1,n));page.n=n;$('#thumbs').scrollTop=n*714;$('#pn').textContent=`第 ${n+1} 頁，共 ${pages()} 頁`;$('#pager').hidden=pages()<2;$('#pu').disabled=!n;$('#pd').disabled=n>=pages()-1;lazy()}
+/* 縮圖一頁 28 張 (7×4)，整頁翻；滾輪、上下一頁按鈕、方向鍵都能翻 */
+const COL=7,PG=28,pages=()=>Math.max(1,Math.ceil(CUR.items.length/PG));
+function page(n){n=Math.max(0,Math.min(pages()-1,n));page.n=n;$('#thumbs').scrollTop=n*952;$('#pn').textContent=`${n+1} / ${pages()} 頁`;$('#pager').hidden=pages()<2;$('#pu').disabled=!n;$('#pd').disabled=n>=pages()-1;lazy()}
 function turnPg(d){const n=page.n+d;if(n<0||n>=pages())return;page(n);foc=3+n*PG;focus(true)}
 document.addEventListener('wheel',e=>{const n=Date.now(),d=Math.sign(e.deltaY);if(!d||n-(page.t||0)<350)return;page.t=n;if(view==='album')turnPg(d);else if(view==='home')$('#row').scrollBy({left:d*900,behavior:'smooth'})},{passive:true});
 
@@ -97,7 +97,8 @@ function bkey(dx,dy){if(!bside){if(dy){const n=bc+dy;if(n>=0&&n<cats.length)bcat
  const l=bo(),a=l[foc].getBoundingClientRect(),c=r=>[r.left+r.width/2,r.top+r.height/2],[X,Y]=c(a);let best=-1,m=1e9;l.forEach((e,i)=>{if(i===foc)return;const[x,y]=c(e.getBoundingClientRect()),u=dx?(x-X)*dx:(y-Y)*dy,v=Math.abs(dx?y-Y:x-X);if(u<8||(dx&&v>20))return;const z=u+v*3;if(z<m){m=z;best=i}});
  if(best>=0){foc=best;bfoc()}else if(dx<0)bgo(0)}
 function unbar(){$('#bar').hidden=true;view=barFrom.view;foc=barFrom.foc;if(!P.on)mus.stop();if(view!=='play')focus()}
-function save(k){localStorage.ktvSet=JSON.stringify(S);clearTimeout(save.t);save.t=setTimeout(()=>call({type:'tv_set',settings:S}).catch(()=>{}),4000);if(k==='music'){mus.k=null;mus.play()}if(k==='vol'){mus.a.volume=S.vol/100;mus.play()}if(k==='order'&&P.on)order();if(k==='cap'&&P.on)caption(P.cur)}
+const pace=()=>{const o=[2,3,5,10];if(!o.includes(S.sec))S.sec=o.reduce((a,b)=>Math.abs(b-S.sec)<Math.abs(a-S.sec)?b:a);document.documentElement.style.setProperty('--k',Math.min(1.4,S.sec*.25)+'s')};
+function save(k){if(k==='sec')pace();localStorage.ktvSet=JSON.stringify(S);clearTimeout(save.t);save.t=setTimeout(()=>call({type:'tv_set',settings:S}).catch(()=>{}),4000);if(k==='music'){mus.k=null;mus.play()}if(k==='vol'){mus.a.volume=S.vol/100;mus.play()}if(k==='order'&&P.on)order();if(k==='cap'&&P.on)caption(P.cur)}
 
 /* ---- 背景音樂 ---- */
 const mus={a:new Audio,k:null,pos:0,n:0,L:Object.keys(SONGS).map(k=>[Math.random(),k]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]),
@@ -109,7 +110,7 @@ mus.a.onended=()=>{mus.n++;mus.k=null;mus.a.removeAttribute('src');mus.play()};
 const P={on:false,l:[],i:0,pause:false,vid:null,g:0,cur:[]};
 const wake=()=>P.wake&&P.wake();
 function order(){const c=P.l[P.i];P.l=P.src.filter(x=>S.video==='on'||!x.v);if(S.order==='random')for(let i=P.l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P.l[i],P.l[j]]=[P.l[j],P.l[i]]}P.i=Math.max(0,P.l.indexOf(c))}
-function start(a,x){if(P.on){P.g++;P.on=false;if(P.vid)P.vid()}P.src=a.items;P.i=0;P.l=x?[x]:[];order();if(!P.l.length)return say('這本相簿只有影片，請到播放設定把影片改成「一起播放」');setTimeout(()=>{if(P.on)say('按「返回」回到縮圖清單，按「往下鍵」開啟選單',5000)},600);P.on=true;P.pause=false;P.jump=0;P.cur=x?[x]:[];$('#stage').textContent='';screen('play');mus.play();run(++P.g)}
+function start(a,x){if(P.on){P.g++;P.on=false;if(P.vid)P.vid()}P.src=a.items;P.i=0;P.l=x?[x]:[];order();if(!P.l.length)return say('這本相簿只有影片，請到播放設定把影片改成「一起播放」');setTimeout(()=>{if(P.on)say('按「返回」回到縮圖清單，按「往下鍵」開啟選單',5000)},600);P.on=true;P.pause=false;P.jump=0;P.cur=x?[x]:[];pace();$('#stage').textContent='';screen('play');mus.play();run(++P.g)}
 function stop(){P.on=false;P.g++;vkeep([]);wake();if(P.vid)P.vid();mus.stop();$('#vid').classList.remove('on');album(CUR,Math.max(0,CUR.items.indexOf(P.cur[0])))}
 const hold=async(ms,g)=>{let t=0;while(g===P.g&&P.on&&!P.jump&&(t<ms||P.pause||view==='bar')){const a=performance.now();await new Promise(r=>{P.wake=r;setTimeout(r,200)});if(!P.pause&&view!=='bar')t+=performance.now()-a}};
 function take(){const x=P.l[P.i];if(!x||x.v)return[x];const n=S.style==='collage'?4:(x.h>x.w?2:1),o=[x];for(let k=1;o.length<n&&P.i+k<P.l.length;k++){const y=P.l[P.i+k];if(y.v||(S.style!=='collage'&&!(y.h>y.w)))break;o.push(y)}return o}
@@ -127,7 +128,7 @@ function tile(r){const G=14,W=1920-G,H=1080-G,all=(i,j)=>{if(i===j)return[{a:r[i
  const out=t=>{const c=[],w=Math.min(W,H*t.a),h=w/t.a,put=(n,x,y,w,h)=>{if(n.d==='h'){const q=w*n.A.a/n.a;put(n.A,x,y,q,h);put(n.B,x+q,y,w-q,h)}else if(n.d){const q=h*n.a/n.A.a;put(n.A,x,y,w,q);put(n.B,x,y+q,w,h-q)}else{let p=w-G,q=p/n.a;if(q>h-G){q=h-G;p=q*n.a}c.push([n.k,x+(w-p)/2,y+(h-q)/2,p,q])}};put(t,(1920-w)/2,(1080-h)/2,w,h);return c};
  let best=null,sc=-1;for(const t of all(0,r.length-1)){const c=out(t),z=c.map(q=>q[3]*q[4]),v=z.reduce((x,y)=>x+y)/2073600+.6*Math.min(...z)*z.length/2073600;if(v>sc){sc=v;best=c}}return best}
 async function slide(s){const e=el('div','sl'),im=await Promise.all(s.map(x=>img(x)));flip^=1;const t=S.sec+3;
- if(S.style==='collage'&&im.length>1){e.classList.add('col');for(const[k,x,y,w,h]of tile(im.map(i=>i.naturalWidth/i.naturalHeight))){const i=im[k];i.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;transition-delay:${k*.3}s`;e.append(i)}}
+ if(S.style==='collage'&&im.length>1){e.classList.add('col');for(const[k,x,y,w,h]of tile(im.map(i=>i.naturalWidth/i.naturalHeight))){const i=im[k];i.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;transition-delay:${k*Math.min(.3,S.sec*.06)}s`;e.append(i)}}
  else if(S.style==='frame'){e.classList.add('mat');const n=im.length,W=(1920-160-(n-1)*70)/n,H=900;im.forEach((i,k)=>{const r=i.naturalWidth/i.naturalHeight,h=Math.min(H,(W-52)/r+52),w=(h-52)*r+52,p=el('div','pic');p.style.cssText=`width:${w}px;height:${h}px;left:${80+k*(W+70)+(W-w)/2}px;top:${(1080-h)/2-14}px;transform:rotate(${n>1?(k?1.2:-1.2):0}deg)`;p.append(i);e.append(p)})}
  else{const r=im[0].naturalWidth/im[0].naturalHeight;if(S.style==='film'&&im.length===1&&r>1.6&&r<1.95){im[0].className='fill';im[0].style.animation=`z${flip+1} ${t}s linear both`;e.append(im[0])}else{const b=im[0].cloneNode();b.className='blur';e.append(b);im.forEach((i,k)=>{i.className='fit';if(im.length>1)i.style.cssText=`left:${k*960}px;width:960px;padding:0 10px`;else if(S.style==='film')i.style.animation=`z3 ${t}s linear both`;e.append(i)})}}
  return e}
@@ -226,9 +227,9 @@ document.addEventListener('keydown',e=>{const k=e.keyCode,dx=k===37?-1:k===39?1:
  if(view==='bar'){if(dx||dy)bkey(dx,dy);else if((k===13||k===32)&&!e.repeat)(bside?bo()[foc]:bn()[bc]).click();return}
  const l=fs();if(k===13||k===32){if(!e.repeat&&l[foc])l[foc].click();return}
  let n=foc;if(view==='home'){const z=ALB.length;if(dy<0)n=z;else if(foc===z)n=dy>0||dx<0?Math.max(0,home.f||0):z;else n=Math.max(0,Math.min(z-1,foc+dx));if(n===z)home.f=foc===z?home.f:foc}
- else if(view==='album'){const z=l.length;if(foc<3){n=dy>0?(z>3?3:foc):Math.max(0,Math.min(2,foc+dx))}else if(dy<0)n=foc<9?0:foc-6;else if(dy>0)n=Math.floor((foc-3)/6)<Math.floor((z-4)/6)?Math.min(z-1,foc+6):foc;else n=Math.max(3,Math.min(z-1,foc+dx))}
+ else if(view==='album'){const z=l.length,i=foc-3;if(foc<3)n=dy<0?Math.min(z-1,3+page.n*PG+Math.floor((Math.min(PG,z-3-page.n*PG)-1)/COL)*COL):dx?Math.max(0,Math.min(2,foc+dx)):foc;else if(dy<0)n=i<COL?foc:foc-COL;else if(dy>0)n=Math.floor(i/COL)<Math.floor((z-4)/COL)?Math.min(z-1,foc+COL):0;else n=Math.max(3,Math.min(z-1,foc+dx))}
  if(n!==foc){foc=n;focus()}});
-$('#pu').onclick=()=>turnPg(-1);$('#pd').onclick=()=>turnPg(1);$('#ver').textContent='版本 '+VER;$('#bset').onclick=()=>bar();{const b=document.querySelectorAll('#album header button');b[0].onclick=()=>{S.order='time';save('order');start(CUR)};b[1].onclick=()=>{S.order='random';save('order');start(CUR)};b[2].onclick=()=>bar()}
+pace();$('#pu').onclick=()=>turnPg(-1);$('#pd').onclick=()=>turnPg(1);$('#ver').textContent='版本 '+VER;$('#bset').onclick=()=>bar();{const b=document.querySelectorAll('#album header button');b[0].onclick=()=>{S.order='time';save('order');start(CUR)};b[1].onclick=()=>{S.order='random';save('order');start(CUR)};b[2].onclick=()=>bar()}
 $('#play').onclick=()=>{P.pause=!P.pause;flash(P.pause?'暫停':'繼續');P.pause?mus.a.pause():mus.play()};
 
 /* ---- 啟動 ---- */
