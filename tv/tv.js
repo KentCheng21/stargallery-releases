@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.8',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.9',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
 const DEF={style:'film',sec:8,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on'};
 const SONGS={jasmine:['茉莉花','長笛與豎琴'],rain:['山城細雨','尺八與古箏'],guzheng:['輕快古箏','五聲小調'],prelude:['C 大調前奏曲','巴哈，鋼琴'],piano:['溫柔鋼琴','安靜抒情'],dawn:['晨光','鋼琴與弦樂'],canon:['卡農','弦樂合奏'],minuet:['小步舞曲','音樂盒'],greensleeves:['綠袖子','吉他與長笛'],auld:['友誼萬歲','小提琴與鋼琴'],grace:['奇異恩典','大提琴與鋼琴'],roadtrip:['公路旅行','木吉他與口哨'],uke:['晴天烏克麗麗','輕鬆活潑'],seaside:['海邊午後','巴薩諾瓦'],cafe:['街角咖啡館','爵士鋼琴'],nightdrive:['夜車','慵懶電鋼琴']};
@@ -128,10 +128,10 @@ function tile(r){const G=14,W=1920-G,H=1080-G,all=(i,j)=>{if(i===j)return[{a:r[i
  let best=null,sc=-1;for(const t of all(0,r.length-1)){const c=out(t),z=c.map(q=>q[3]*q[4]),v=z.reduce((x,y)=>x+y)/2073600+.6*Math.min(...z)*z.length/2073600;if(v>sc){sc=v;best=c}}return best}
 async function slide(s){const e=el('div','sl'),im=await Promise.all(s.map(x=>img(x)));flip^=1;const t=S.sec+3;
  if(S.style==='collage'&&im.length>1){e.classList.add('col');for(const[k,x,y,w,h]of tile(im.map(i=>i.naturalWidth/i.naturalHeight))){const i=im[k];i.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;transition-delay:${k*.3}s`;e.append(i)}}
- else if(S.style!=='film'){e.classList.add('mat');const n=im.length,W=(1920-160-(n-1)*70)/n,H=900;im.forEach((i,k)=>{const r=i.naturalWidth/i.naturalHeight,h=Math.min(H,(W-52)/r+52),w=(h-52)*r+52,p=el('div','pic');p.style.cssText=`width:${w}px;height:${h}px;left:${80+k*(W+70)+(W-w)/2}px;top:${(1080-h)/2-14}px;transform:rotate(${n>1?(k?1.2:-1.2):0}deg)`;p.append(i);e.append(p)})}
- else{const r=im[0].naturalWidth/im[0].naturalHeight;if(im.length===1&&r>1.6&&r<1.95){im[0].className='fill';im[0].style.animation=`z${flip+1} ${t}s linear both`;e.append(im[0])}else{const b=im[0].cloneNode();b.className='blur';e.append(b);im.forEach((i,k)=>{i.className='fit';if(im.length>1)i.style.cssText=`left:${k*960}px;width:960px;padding:0 10px`;else i.style.animation=`z3 ${t}s linear both`;e.append(i)})}}
+ else if(S.style==='frame'){e.classList.add('mat');const n=im.length,W=(1920-160-(n-1)*70)/n,H=900;im.forEach((i,k)=>{const r=i.naturalWidth/i.naturalHeight,h=Math.min(H,(W-52)/r+52),w=(h-52)*r+52,p=el('div','pic');p.style.cssText=`width:${w}px;height:${h}px;left:${80+k*(W+70)+(W-w)/2}px;top:${(1080-h)/2-14}px;transform:rotate(${n>1?(k?1.2:-1.2):0}deg)`;p.append(i);e.append(p)})}
+ else{const r=im[0].naturalWidth/im[0].naturalHeight;if(S.style==='film'&&im.length===1&&r>1.6&&r<1.95){im[0].className='fill';im[0].style.animation=`z${flip+1} ${t}s linear both`;e.append(im[0])}else{const b=im[0].cloneNode();b.className='blur';e.append(b);im.forEach((i,k)=>{i.className='fit';if(im.length>1)i.style.cssText=`left:${k*960}px;width:960px;padding:0 10px`;else if(S.style==='film')i.style.animation=`z3 ${t}s linear both`;e.append(i)})}}
  return e}
-function show(e,s){const st=$('#stage');st.append(e);e.offsetWidth;e.classList.add('in');const old=[...st.children].slice(0,-1);setTimeout(()=>old.forEach(o=>o.remove()),1700);document.body.classList.toggle('lite',S.style!=='film');caption(s)}
+function show(e,s){const st=$('#stage');st.append(e);e.offsetWidth;e.classList.add('in');const old=[...st.children].slice(0,-1);setTimeout(()=>old.forEach(o=>o.remove()),1700);document.body.classList.toggle('lite',S.style==='frame');caption(s)}
 function caption(s){P.cur=s;const c=$('#cap');c.hidden=S.cap==='off'||!s.length||!s[0].d;if(c.hidden)return;const pl=[...new Set(s.map(x=>x.p).filter(Boolean))].join('、'),d=[...new Set(s.map(x=>day(x.d)))];c.children[0].textContent=pl||d[0];c.children[1].textContent=pl?(d.length>1?`${d[0]} 到 ${d[d.length-1]}`:d[0]):''}
 const flash=t=>{const s=$('#state');s.textContent=t;s.classList.add('on');clearTimeout(flash.t);flash.t=setTimeout(()=>s.classList.remove('on'),1200)};
 
@@ -144,10 +144,12 @@ class VFetch{constructor(x){this.x=x;this.N=Math.ceil(x.size/CH);this.b=new Map;
  list(){const l=[0,this.N-1],e=Math.ceil(this.need/CH);if(this.N>1&&!this.dur&&!this.nodur)return l;for(let i=1;i<e;i++)if(!this.got.has(i)||i>=this.at)l.push(i);for(let i=Math.max(0,this.at);i<e;i++)if(i<this.at+3)l.unshift(i);return l}
  go(){if(this.off)return;let mem=0;for(const v of this.b.values())mem+=v.size;this.full=mem>3e8;for(const i of this.list()){if(this.run.size>=4||this.full&&i>this.at+2)break;if(!this.b.has(i)&&!this.run.has(i))this.load(i)}}
  async load(i){this.run.add(i);const k=`${location.origin}/v/${this.x.id}/${i}`,a=i*CH,z=Math.min(this.x.size,a+CH);try{let b=await VC.get(k);if(!b||b.size!==z-a){if(!this.busy++)this.t=performance.now();try{b=await(await gd(`/${this.x.id}?alt=media`,{Range:`bytes=${a}-${z-1}`})).blob();this.net+=b.size}finally{const n=performance.now();this.used=(this.used||0)+n-this.t;this.t=n;this.busy--}VC.put(this.x.id,k,b)}
-   this.b.set(i,b);this.got.add(i);if(!this.dur&&(i===0||i===this.N-1))await this.mvhd(b)}catch(e){if(++this.fail>6){this.err=e;this.off=true}else await sleep(1000)}
+   this.b.set(i,b);this.got.add(i);this.fail=0;if(!this.dur&&(i===0||i===this.N-1))await this.mvhd(b)}catch(e){if(++this.fail>24){this.err=e;this.off=true}else await sleep(Math.min(5000,500*this.fail))}
   this.run.delete(i);this.go()}
  async mvhd(b){const u=new Uint8Array(await b.arrayBuffer());for(let p=0;p+32<u.length;p++)if(u[p]===109&&u[p+1]===118&&u[p+2]===104&&u[p+3]===100){const d=new DataView(u.buffer,p+4),v=d.getUint8(0),ts=d.getUint32(v?20:12),n=v?d.getUint32(24)*4294967296+d.getUint32(28):d.getUint32(16);if(ts&&n){this.dur=n/ts;return}}if(this.b.has(0)&&this.b.has(this.N-1))this.nodur=true}
- async read(p){const i=Math.floor(p/CH);if(this.full&&i===this.at+1)for(const k of this.b.keys())if(k&&k<i-1&&k!==this.N-1)this.b.delete(k);this.at=i;this.go();while(!this.b.has(i)){if(this.err)throw this.err;if(this.off)throw Error('stop');await sleep(40)}return(await this.b.get(i).slice(p-i*CH).arrayBuffer())}
+ async read(p){const i=Math.floor(p/CH);if(this.full&&i===this.at+1)for(const k of this.b.keys())if(k&&k<i-1&&k!==this.N-1)this.b.delete(k);this.at=i;this.go();while(!this.b.has(i)){if(this.err)throw this.err;if(this.off)throw Error('stop');await sleep(40)}
+  try{return await this.b.get(i).slice(p-i*CH).arrayBuffer()}catch(e){ // 電視可能會把暫存在磁碟的片段收回，這一段重新下載
+   if((this.lost=(this.lost||0)+1)>12)throw e;const c=await VC.open();if(c)await c.delete(`${location.origin}/v/${this.x.id}/${i}`).catch(()=>{});this.b.delete(i);this.got.delete(i);this.go();return this.read(p)}}
  get rate(){return this.used?this.net/this.used*1000:0} // 位元組／秒
  get have(){let i=0;while(this.got.has(i))i++;return Math.min(this.need,i*CH)}
  /* 剩下的部分能在播完前下載好，才開始播 */
