@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.3',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.4',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
 const DEF={style:'film',sec:8,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on'};
 const OPT={style:['播放樣式',{film:'電影感全螢幕',frame:'白邊相框',collage:'多張拼貼'}],sec:['每張停留',{5:'5 秒',8:'8 秒',12:'12 秒',20:'20 秒',60:'1 分鐘'}],order:['播放順序',{time:'依拍攝時間',random:'隨機'}],video:['影片',{on:'一起播放',off:'略過'}],vmax:['影片長度',{15:'最多 15 秒',30:'最多 30 秒',60:'最多 1 分鐘',0:'播完整段'}],music:['背景音樂',{mix:'輪流播放',piano:'溫柔鋼琴',guzheng:'輕快古箏',uke:'晴天烏克麗麗',off:'關閉'}],vol:['音樂音量',{20:'小',50:'中',80:'大'}],cap:['日期與地點',{on:'顯示',off:'隱藏'}]};
@@ -116,11 +116,12 @@ async function video(x,g){
  mus.play()}
 async function play1(x,g,mode,L){
  const v=$('#vid'),MS=new MediaSource,url=URL.createObjectURL(MS),mp=MP4Box.createFile(),t0=performance.now();let dead=false,err=null,done=false,ended=false,started=false;const sbs=[];
+ mp.allowInvalidBoxTypes=true; // 手機影片的 GPS 標籤 (©xyz) 不是標準代號，預設會讓整個檔案被判定無效
  const ev=(...a)=>{if(L.ev.length<60)L.ev.push([Math.round(performance.now()-t0),...a])},bad=e=>{if(!err){err=e instanceof Error?e:Error(String(e));ev('ERR',err.name,err.message)}};
  P.vid=()=>{dead=true};
  const pump=q=>{if(dead||err||q.sb.updating||MS.readyState!=='open')return;const t=v.currentTime;try{if(q.sb.buffered.length&&q.sb.buffered.start(0)<t-20){q.sb.remove(0,t-8);return}if(q.q.length){q.sb.appendBuffer(q.q[0]);const n=q.q.shift().byteLength;if(q.n++<3)ev('append',q.k,n)}else if(done&&!ended&&sbs.every(s=>!s.q.length&&!s.sb.updating)){ended=true;MS.endOfStream()}}catch(e){if(e.name!=='QuotaExceededError')bad(e);else if(!q.full){q.full=1;ev('quota',q.k)}}};
  const ahead=()=>{const b=v.buffered;return b.length?b.end(b.length-1)-v.currentTime:0};
- mp.onError=(m,e)=>bad(Error('檔案解析 '+m+' '+(e||'')));
+ let pe='';mp.onError=(m,e)=>{pe=e||m;ev('parse',m,e)};
  mp.onSegment=(i,q,b,n)=>{q.q.push(b);pump(q);mp.releaseUsedSamples(i,n)};
  let ready=false;mp.onReady=f=>{try{L.tracks=f.tracks.map(t=>[t.type,t.codec,t.nb_samples,t.video&&[t.video.width,t.video.height],Math.round(t.bitrate)]);const V=f.videoTracks[0];if(!V)throw Error('找不到影像軌');
   for(const t of[V,mode==='av'?f.audioTracks[0]:null]){if(!t)continue;const k=t===V?'video':'audio',c=t.codec,L2=[c,c.replace(/^hvc1/,'hev1'),c.replace(/^(hvc1\.\d+\.\w+)\..*/,'$1.L153.B0')],ty=L2.map(n=>`${k}/mp4; codecs="${n}"`),m=ty.find(n=>MediaSource.isTypeSupported(n));ev('type',m||'none '+c);if(!m&&t!==V)continue;
@@ -130,7 +131,7 @@ async function play1(x,g,mode,L){
  try{v.onerror=()=>bad(Error('播放器錯誤 '+(v.error?v.error.code+' '+(v.error.message||''):'')));v.src=url;await new Promise((r,j)=>{MS.onsourceopen=r;setTimeout(()=>j(Error('影片開啟逾時')),9000)});ev('open');
   let pos=0,paused=false,asked=0;const max=S.vmax||1e9;v.volume=1;
   (async()=>{while(!dead&&!err&&pos<x.size){if(ready&&(ahead()>15||sbs.some(s=>s.q.length>12))){await sleep(250);continue}const e=Math.min(x.size,pos+(ready?4194304:1048576))-1,b=await(await gd(`/${x.id}?alt=media`,{Range:`bytes=${pos}-${e}`})).arrayBuffer();if(dead)return;b.fileStart=pos;const was=ready,n=mp.appendBuffer(b);if(L.ev.length<30)ev('got',pos,b.byteLength);if(ready&&!was)pos=mp.seek(0,true).offset;else pos=n>e?n:e+1}
-   if(!dead&&!err){if(!ready)throw Error('影片格式無法讀取');mp.flush();done=true;sbs.forEach(pump)}})().catch(bad);
+   if(!dead&&!err){if(!ready)throw Error('影片格式無法讀取 '+pe);mp.flush();done=true;sbs.forEach(pump)}})().catch(bad);
   while(g===P.g&&P.on&&!P.jump&&!err){sbs.forEach(pump);const wait=P.pause||view==='bar',now=performance.now();
    if(!started){ // 有些電視要先呼叫播放，才會開始解碼
     if(v.readyState>=1)v.classList.add('on');
