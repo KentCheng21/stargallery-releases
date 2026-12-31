@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.1',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.2',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
 const DEF={style:'film',sec:8,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on'};
 const OPT={style:['播放樣式',{film:'電影感全螢幕',frame:'白邊相框',collage:'多張拼貼'}],sec:['每張停留',{5:'5 秒',8:'8 秒',12:'12 秒',20:'20 秒',60:'1 分鐘'}],order:['播放順序',{time:'依拍攝時間',random:'隨機'}],video:['影片',{on:'一起播放',off:'略過'}],vmax:['影片長度',{15:'最多 15 秒',30:'最多 30 秒',60:'最多 1 分鐘',0:'播完整段'}],music:['背景音樂',{mix:'輪流播放',piano:'溫柔鋼琴',guzheng:'輕快古箏',uke:'晴天烏克麗麗',off:'關閉'}],vol:['音樂音量',{20:'小',50:'中',80:'大'}],cap:['日期與地點',{on:'顯示',off:'隱藏'}]};
@@ -98,27 +98,45 @@ function caption(s){P.cur=s;const c=$('#cap');c.hidden=S.cap==='off'||!s.length|
 const flash=t=>{const s=$('#state');s.textContent=t;s.classList.add('on');clearTimeout(flash.t);flash.t=setTimeout(()=>s.classList.remove('on'),1200)};
 
 /* ---- 影片：邊下載邊播原始檔 (mp4box 即時重新封裝，畫質不變) ---- */
+const REP={n:0,async send(x,o){ // 播不出來時，把技術紀錄 (不含畫面) 存到自己的硬碟，方便查原因
+ if(this.n++>=6)return;try{const T=c=>{try{return[c,MediaSource.isTypeSupported(`video/mp4; codecs="${c}"`),vid.canPlayType(`video/mp4; codecs="${c}"`)]}catch(e){return[c,String(e)]}};
+ const t=JSON.stringify({v:VER,at:new Date().toString(),ua:navigator.userAgent,size:x.size,wh:[x.w,x.h],types:['hvc1.1.6.L153.B0','hev1.1.6.L153.B0','hvc1.2.4.L153.B0','hev1.2.4.L153.B0','avc1.640033','avc1.640028'].map(T),tries:o},null,1);
+ const B='ktv'+Date.now(),m={name:'電視診斷_'+new Date().toISOString().slice(0,19).replace(/:/g,'')+'.txt',mimeType:'text/plain',parents:[root],appProperties:{ktv:'log'}};
+ if(!tok)await token();await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'multipart/related; boundary='+B},body:`--${B}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(m)}\r\n--${B}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${t}\r\n--${B}--`})}catch(e){console.warn('log',e)}}};
 async function video(x,g){
- const v=$('#vid'),MS=new MediaSource,url=URL.createObjectURL(MS),mp=MP4Box.createFile();let dead=false,err=null,done=false,ended=false;const sbs=[];
  if(x.pv)try{const i=await img(x,'fit'),e=el('div','sl');e.append(i);if(g!==P.g)return;show(e,[x])}catch{}
- mus.stop();P.vid=()=>{dead=true};
- const pump=q=>{if(dead||q.sb.updating||MS.readyState!=='open')return;const t=v.currentTime;try{if(q.sb.buffered.length&&q.sb.buffered.start(0)<t-25){q.sb.remove(0,t-12);return}if(q.q.length){q.sb.appendBuffer(q.q[0]);q.q.shift()}else if(done&&!ended&&sbs.every(s=>!s.q.length&&!s.sb.updating)){ended=true;MS.endOfStream()}}catch(e){if(e.name!=='QuotaExceededError')err=e}};
+ mus.stop();const logs=[];let last=null;
+ for(const mode of['av','v']){const l={mode,ev:[]};logs.push(l);try{await play1(x,g,mode,l);if(logs.length>1)REP.send(x,logs);last=null;break}catch(e){last=e;l.error=String(e&&e.message||e);console.warn('video',mode,l.error);if(g!==P.g||P.jump||e.started)break}}
+ P.vid=null;if(g!==P.g)return;
+ if(last){REP.send(x,logs);say('這段影片無法播放：'+last.message,6000);await hold(4000,g)}
+ mus.play()}
+async function play1(x,g,mode,L){
+ const v=$('#vid'),MS=new MediaSource,url=URL.createObjectURL(MS),mp=MP4Box.createFile(),t0=performance.now();let dead=false,err=null,done=false,ended=false,started=false;const sbs=[];
+ const ev=(...a)=>{if(L.ev.length<60)L.ev.push([Math.round(performance.now()-t0),...a])},bad=e=>{if(!err){err=e instanceof Error?e:Error(String(e));ev('ERR',err.name,err.message)}};
+ P.vid=()=>{dead=true};
+ const pump=q=>{if(dead||err||q.sb.updating||MS.readyState!=='open')return;const t=v.currentTime;try{if(q.sb.buffered.length&&q.sb.buffered.start(0)<t-20){q.sb.remove(0,t-8);return}if(q.q.length){q.sb.appendBuffer(q.q[0]);const n=q.q.shift().byteLength;if(q.n++<3)ev('append',q.k,n)}else if(done&&!ended&&sbs.every(s=>!s.q.length&&!s.sb.updating)){ended=true;MS.endOfStream()}}catch(e){if(e.name!=='QuotaExceededError')bad(e);else if(!q.full){q.full=1;ev('quota',q.k)}}};
  const ahead=()=>{const b=v.buffered;return b.length?b.end(b.length-1)-v.currentTime:0};
- mp.onError=e=>err=Error(e);
+ mp.onError=(m,e)=>bad(Error('檔案解析 '+m+' '+(e||'')));
  mp.onSegment=(i,q,b,n)=>{q.q.push(b);pump(q);mp.releaseUsedSamples(i,n)};
- let ready=false;mp.onReady=f=>{try{for(const t of[f.videoTracks[0],f.audioTracks[0]]){if(!t)continue;const m=`${t===f.videoTracks[0]?'video':'audio'}/mp4; codecs="${t.codec}"`;if(!MediaSource.isTypeSupported(m)){if(t===f.videoTracks[0])throw Error('電視不支援 '+t.codec);continue}const q={sb:MS.addSourceBuffer(m),q:[]};q.sb.onupdateend=()=>pump(q);sbs.push(q);mp.setSegmentOptions(t.id,q,{nbSamples:30})}
-  for(const n of mp.initializeSegmentation('per-track')){n.user.q.push(n.buffer);pump(n.user)}ready=true;mp.start()}catch(e){err=e}};
- try{v.src=url;await new Promise((r,j)=>{MS.onsourceopen=r;setTimeout(()=>j(Error('影片開啟逾時')),9000)});
-  let pos=0,started=false,t0=performance.now(),paused=false;const max=S.vmax||1e9;v.volume=1;v.onerror=()=>err=Error('影片播放失敗');
-  const feed=(async()=>{while(!dead&&!err&&pos<x.size){if(ready&&(ahead()>25||sbs.some(s=>s.q.length>24))){await sleep(250);continue}const e=Math.min(x.size,pos+(ready?4194304:1048576))-1,b=await(await gd(`/${x.id}?alt=media`,{Range:`bytes=${pos}-${e}`})).arrayBuffer();if(dead)return;b.fileStart=pos;const was=ready,n=mp.appendBuffer(b);if(ready&&!was){const s=mp.seek(0,true);pos=s.offset}else pos=n>e?n:e+1}
-   if(!dead&&!err){if(!ready)throw Error('影片格式無法讀取');mp.flush();done=true;sbs.forEach(pump)}})().catch(e=>err=e);
-  while(g===P.g&&P.on&&!P.jump&&!err){sbs.forEach(pump);const wait=P.pause||view==='bar';
-   if(!started){if(v.readyState>=3){started=true;v.classList.add('on');await v.play().catch(e=>err=e)}else if(performance.now()-t0>30000)throw Error('影片載入太久')}
+ let ready=false;mp.onReady=f=>{try{L.tracks=f.tracks.map(t=>[t.type,t.codec,t.nb_samples,t.video&&[t.video.width,t.video.height],Math.round(t.bitrate)]);const V=f.videoTracks[0];if(!V)throw Error('找不到影像軌');
+  for(const t of[V,mode==='av'?f.audioTracks[0]:null]){if(!t)continue;const k=t===V?'video':'audio',c=t.codec,L2=[c,c.replace(/^hvc1/,'hev1'),c.replace(/^(hvc1\.\d+\.\w+)\..*/,'$1.L153.B0')],ty=L2.map(n=>`${k}/mp4; codecs="${n}"`),m=ty.find(n=>MediaSource.isTypeSupported(n));ev('type',m||'none '+c);if(!m&&t!==V)continue;
+   let sb;try{sb=MS.addSourceBuffer(m||ty[0])}catch(e){if(t!==V)continue;throw Error('電視不支援 '+c)}const q={sb,k,q:[],n:0};sb.onupdateend=()=>pump(q);sb.onerror=()=>ev('sberror',k);sbs.push(q);mp.setSegmentOptions(t.id,q,{nbSamples:30})}
+  for(const n of mp.initializeSegmentation('per-track')){n.user.q.push(n.buffer);pump(n.user)}ready=true;mp.start()}catch(e){bad(e)}};
+ const EV=['loadedmetadata','canplay','playing','waiting','stalled'],onev=e=>ev(e.type,v.readyState,+v.currentTime.toFixed(2),+ahead().toFixed(1));EV.forEach(n=>v.addEventListener(n,onev));
+ try{v.onerror=()=>bad(Error('播放器錯誤 '+(v.error?v.error.code+' '+(v.error.message||''):'')));v.src=url;await new Promise((r,j)=>{MS.onsourceopen=r;setTimeout(()=>j(Error('影片開啟逾時')),9000)});ev('open');
+  let pos=0,paused=false,asked=0;const max=S.vmax||1e9;v.volume=1;
+  (async()=>{while(!dead&&!err&&pos<x.size){if(ready&&(ahead()>15||sbs.some(s=>s.q.length>12))){await sleep(250);continue}const e=Math.min(x.size,pos+(ready?4194304:1048576))-1,b=await(await gd(`/${x.id}?alt=media`,{Range:`bytes=${pos}-${e}`})).arrayBuffer();if(dead)return;b.fileStart=pos;const was=ready,n=mp.appendBuffer(b);if(L.ev.length<30)ev('got',pos,b.byteLength);if(ready&&!was)pos=mp.seek(0,true).offset;else pos=n>e?n:e+1}
+   if(!dead&&!err){if(!ready)throw Error('影片格式無法讀取');mp.flush();done=true;sbs.forEach(pump)}})().catch(bad);
+  while(g===P.g&&P.on&&!P.jump&&!err){sbs.forEach(pump);const wait=P.pause||view==='bar',now=performance.now();
+   if(!started){ // 有些電視要先呼叫播放，才會開始解碼
+    if(v.readyState>=1)v.classList.add('on');
+    if(!wait&&sbs.length&&sbs.every(q=>q.n>1)&&now-asked>2500){asked=now;v.play().catch(e=>ev('play',e.name))}
+    if(v.currentTime>.05){started=true;ev('started')}else if(now-t0>40000)throw Error('等不到畫面 (狀態 '+v.readyState+')')}
    else{if(wait!==paused){paused=wait;wait?v.pause():v.play().catch(()=>{})}if(v.ended||v.currentTime>=max)break;const l=max-v.currentTime;if(l<1.5)v.volume=Math.max(0,l/1.5)}
    await sleep(120)}
   if(err)throw err}
- catch(e){if(g===P.g){console.warn('video',e);if(x.pv){flash('這段影片無法播放');await hold(2500,g)}else throw e}}
- finally{dead=true;P.vid=null;mp.stop();v.pause();v.onerror=null;v.classList.remove('on');v.removeAttribute('src');v.load();URL.revokeObjectURL(url);mus.play()}}
+ catch(e){e.started=started&&v.currentTime>2;L.state=[v.readyState,v.networkState,MS.readyState,+v.currentTime.toFixed(2),ahead(),v.videoWidth,v.videoHeight];throw e}
+ finally{dead=true;mp.stop();v.pause();v.onerror=null;EV.forEach(n=>v.removeEventListener(n,onev));v.classList.remove('on');v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}}
 
 /* ---- 遙控器 ---- */
 function back(){if(view==='bar')unbar();else if(view==='play')stop();else if(view==='album'){foc=Math.max(0,ALB.findIndex(a=>a.id===CUR.id));home()}else if(window.top!==window||/webOS\.TV|Web0S/.test(navigator.userAgent)){if(back.t&&Date.now()-back.t<3500)window.close();else{back.t=Date.now();say('再按一次「返回」離開',3000)}}}
