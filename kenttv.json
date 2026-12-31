@@ -1,7 +1,7 @@
 {
- "version": "1.1",
- "notes": "地點改用台灣鄉鎮市區界線判斷，並自動更正已上傳的照片",
+ "version": "1.2",
+ "notes": "直拍影片自動轉正給電視播放（已上傳的也會補做），首頁顯示版本號",
  "apk": "KentTV.apk",
- "size": 19100427,
- "sha256": "53aaa565f63b9bb6832f723d59cc031ac21c4e55369e8917df36d05a507bdc0f"
+ "size": 26480391,
+ "sha256": "c206fdffa1fdec83890e5efa8f6743fb59263eb4ff1830db2f9d7c8812a093b3"
 }
