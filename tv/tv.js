@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.11',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.12',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
 const DEF={style:'film',sec:5,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on',grid:'7x4',home:'3'};
 const SONGS={entertainer:['The Entertainer','電影《刺激》的爵士鋼琴'],cancan:['康康舞曲','熱鬧輕快'],turkish:['土耳其進行曲','莫札特'],danube:['藍色多瑙河','華爾滋，電影《2001 太空漫遊》'],spring:['四季：春','韋瓦第'],mountain:['山魔王的宮殿','俏皮，愈來愈熱鬧'],saints:['聖者的行進','紐奧良爵士'],susanna:['噢！蘇珊娜','斑鳩琴與口琴'],daisy:['黛西・貝爾','雙人自行車之歌'],clock:['古老的大鐘','音樂盒與吉他'],ode:['快樂頌','流行版'],cucaracha:['蟑螂歌','拉丁節奏'],jingle:['聖誕鈴聲','歡樂版'],maple:['楓葉爵士樂','鋼琴'],canon:['卡農','弦樂合奏'],minuet:['小步舞曲','音樂盒'],jasmine:['茉莉花','長笛與豎琴'],uke:['晴天烏克麗麗','輕鬆活潑'],roadtrip:['公路旅行','木吉他與口哨'],seaside:['海邊午後','巴薩諾瓦'],cafe:['街角咖啡館','爵士鋼琴']};
@@ -9,10 +9,12 @@ const MENU=[['首頁版面',[['home','',[['3','相簿層架','立在木層架上
  ['播放速度',[['sec','每張照片停留',[[2,'2 秒'],[3,'3 秒'],[5,'5 秒'],[10,'10 秒']]]]],
  ['播放順序',[['order','',[['time','依拍攝時間','從最早的照片開始'],['random','隨機','每次順序都不同']]]]],
  ['影片',[['video','播放照片時',[['on','影片一起播放'],['off','略過影片']]],['vmax','每段影片播多久',[[15,'15 秒'],[30,'30 秒'],[60,'1 分鐘'],[0,'播完整段']]]]],
- ['背景音樂',[['music','',[['mix','全部輪流播放','每首播完換下一首'],['off','不播音樂',''],...Object.entries(SONGS).map(([k,v])=>[k,...v])]]]],
+ ['背景音樂',null],
  ['音樂音量',[['vol','',[[20,'小聲'],[50,'適中'],[80,'大聲']]]]],
  ['縮圖排列',[['grid','相簿裡一頁的縮圖',[['5x3','5×3','一頁 15 張，縮圖最大'],['6x3','6×3','一頁 18 張'],['7x4','7×4','一頁 28 張'],['8x5','8×5','一頁 40 張，看得最多']]]]],
  ['日期與地點',[['cap','照片左下角的文字',[['on','顯示'],['off','隱藏']]]]]];
+let MY=[]; // 用手機 App 傳來的歌：{k:'m:'+檔案, name, size}
+const songs=()=>[['music','',[['mix','全部輪流播放','每首播完換下一首'],...(MY.length?[['mine','只輪播我的音樂',`手機傳來的 ${MY.length} 首`]]:[]),['off','不播音樂',MY.length?'':'想聽自己的歌，可從手機 App 的「我的音樂」加入'],...MY.map(m=>[m.k,m.name,'我的音樂']),...Object.entries(SONGS).map(([k,v])=>[k,...v])]]];
 let id=localStorage.ktvId;if(!id){id=[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');localStorage.ktvId=id}
 let S={...DEF},tok=null,root=null,ITEMS=[],ALB=[],foc=0,view='pair',barFrom=null,CUR=null;
 const say=(t,ms=5000)=>{const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>m.hidden=true,ms)};
@@ -25,7 +27,8 @@ async function list(q,fields){const o=[];let p='';do{const j=await(await gd('?'+
 const today=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
 async function load(){
  if(!root)await token();
- const[fs,it]=await Promise.all([list(`'${root}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`,'id,name,createdTime,appProperties'),list(`appProperties has {key='ktv' and value='o'} and trashed=false`,'id,name,size,mimeType,parents,appProperties')]);
+ const[fs,it,ms]=await Promise.all([list(`'${root}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`,'id,name,createdTime,appProperties'),list(`appProperties has {key='ktv' and value='o'} and trashed=false`,'id,name,size,mimeType,parents,appProperties'),list(`appProperties has {key='ktv' and value='m'} and trashed=false`,'id,name,size').catch(()=>null)]);
+ if(ms)mus.mine(ms.map(f=>({k:'m:'+f.id,name:f.name.replace(/\.[A-Za-z0-9]{2,5}$/,''),size:+f.size||0})).sort((a,b)=>a.name<b.name?-1:1));
  const by={};ITEMS=it.map(f=>{const a=f.appProperties||{};return{id:a.up||f.id,al:(f.parents||[])[0],size:+(a.us||f.size)||0,v:a.v==='1',pv:a.pv,d:a.d||'',p:a.p||'',w:+a.w||0,h:+a.h||0}}).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
  for(const x of ITEMS)(by[x.al]=by[x.al]||[]).push(x);
  ALB=fs.filter(f=>f.appProperties&&f.appProperties.ktv==='album'&&by[f.id]&&!(f.appProperties.exp&&f.appProperties.exp<today())).sort((a,b)=>a.createdTime<b.createdTime?1:-1).map(f=>({id:f.id,name:f.name,items:by[f.id]}));
@@ -110,17 +113,17 @@ document.addEventListener('wheel',e=>{const n=Date.now(),d=Math.sign(e.deltaY);i
 const bn=()=>[...document.querySelectorAll('#bcat button')],bo=()=>[...document.querySelectorAll('#bopt button')];
 let bc=0,bside=0,cats=[];
 function bar(){const b=$('#bar');$('#msg').hidden=true;barFrom=view==='bar'?barFrom:{view,foc};const p=barFrom.view==='play';
- cats=[[p?'繼續播放':'回到上一個畫面',null],...MENU,...(p?[['結束播放',[[null,'',[['album','回到縮圖清單','這本相簿的所有照片'],['home','回到首頁','挑選其他相簿']]]]]]:[])];
+ cats=[[p?'繼續播放':'回到上一個畫面',null],...MENU.map(m=>m[0]==='背景音樂'?[m[0],songs()]:m),...(p?[['結束播放',[[null,'',[['album','回到縮圖清單','這本相簿的所有照片'],['home','回到首頁','挑選其他相簿']]]]]]:[])];
  $('#bcat').textContent='';cats.forEach(([n,g],i)=>{const e=el('button'),t=el('b');t.textContent=n;e.append(t,el('small'));e.onclick=()=>{if(!g)return unbar();bcat(i);bgo(1)};$('#bcat').append(e)});
  b.hidden=false;view='bar';bcat(bar.last&&p?Math.min(bar.last,cats.length-1):p?2:barFrom.view==='album'?cats.findIndex(c=>c[0]==='縮圖排列'):1)}
 const bval=()=>bn().forEach((e,i)=>{const g=cats[i][1],k=g&&g[0][0],o=k&&g[0][2].find(o=>o[0]===S[k]);e.children[1].textContent=o?o[1]:''});
-function bcat(i){bc=i;bside=0;if(barFrom.view==='play')bar.last=i;const r=$('#bopt');r.textContent='';r.scrollTop=0;bval();const g=cats[i][1];
+function bcat(i){bc=i;bside=0;if(barFrom.view==='play')bar.last=i;$('#bar').classList.toggle('see',cats[i][0]==='首頁版面'&&barFrom.view==='home');const r=$('#bopt');r.textContent='';r.scrollTop=0;bval();const g=cats[i][1];
  if(!g){const h=el('h3');h.textContent=barFrom.view==='play'?'按 OK 繼續看照片':'按 OK 回到剛才的畫面';r.append(h)}
  for(const[k,t,l]of g||[]){if(t){const h=el('h3');h.textContent=t;r.append(h)}const w=el('div',l.length>6?'og two':'og');for(const[v,n,d]of l){const e=el('button'),x=el('b');x.textContent=n;e.append(el('i'),x);if(d){const q=el('small');q.textContent=d;e.append(q)}e.classList.toggle('sel',k!==null&&S[k]===v);e.dataset.v=v;
    e.onclick=()=>{if(k===null){unbar();stop();if(v==='home')toHome();return}S[k]=v;save(k);w.querySelectorAll('.sel').forEach(z=>z.classList.remove('sel'));e.classList.add('sel');bval()};w.append(e)}r.append(w)}
  bfoc()}
 function bgo(n){const l=bo();if(n&&!l.length)return;bside=n;if(n)foc=Math.max(0,l.findIndex(e=>e.classList.contains('sel')));bfoc()}
-function bfoc(hov){bn().forEach((e,i)=>{e.classList.toggle('cur',i===bc);e.classList.toggle('on',i===bc&&!bside)});bo().forEach((e,i)=>{e.classList.toggle('on',!!bside&&i===foc);if(bside&&i===foc&&cats[bc][0]==='背景音樂'&&e.dataset.v in SONGS){clearTimeout(bfoc.t);bfoc.t=setTimeout(()=>mus.dec(e.dataset.v).catch(()=>{}),60)}if(!hov&&bside&&i===foc)e.scrollIntoView({block:'nearest'})})}
+function bfoc(hov){bn().forEach((e,i)=>{e.classList.toggle('cur',i===bc);e.classList.toggle('on',i===bc&&!bside)});bo().forEach((e,i)=>{e.classList.toggle('on',!!bside&&i===foc);if(bside&&i===foc&&cats[bc][0]==='背景音樂'&&(e.dataset.v in SONGS||e.dataset.v[1]===':')){clearTimeout(bfoc.t);bfoc.t=setTimeout(()=>mus.dec(e.dataset.v).catch(()=>{}),60)}if(!hov&&bside&&i===foc)e.scrollIntoView({block:'nearest'})})}
 function bkey(dx,dy){if(!bside){if(dy){const n=bc+dy;if(n>=0&&n<cats.length)bcat(n)}else if(dx>0)bgo(1);return}
  const l=bo(),a=l[foc].getBoundingClientRect(),c=r=>[r.left+r.width/2,r.top+r.height/2],[X,Y]=c(a);let best=-1,m=1e9;l.forEach((e,i)=>{if(i===foc)return;const[x,y]=c(e.getBoundingClientRect()),u=dx?(x-X)*dx:(y-Y)*dy,v=Math.abs(dx?y-Y:x-X);if(u<8||(dx&&v>20))return;const z=u+v*3;if(z<m){m=z;best=i}});
  if(best>=0){foc=best;bfoc()}else if(dx<0)bgo(0)}
@@ -129,22 +132,32 @@ const pace=()=>{const o=[2,3,5,10];if(!o.includes(S.sec))S.sec=o.reduce((a,b)=>M
 function save(k){if(k==='sec')pace();if(k==='home'&&barFrom&&barFrom.view==='home'){hdraw(barFrom.foc);hfoc(barFrom.foc)}if(k==='grid'){grid();if(barFrom&&barFrom.view==='album'){const i=Math.max(0,barFrom.foc-3);page(Math.floor(i/PG))}}localStorage.ktvSet=JSON.stringify(S);clearTimeout(save.t);save.t=setTimeout(()=>call({type:'tv_set',settings:S}).catch(()=>{}),4000);if(k==='music'){mus.k=null;mus.play()}if(k==='vol'){mus.vol();mus.play()}if(k==='order'&&P.on)order();if(k==='cap'&&P.on)caption(P.cur)}
 
 /* ---- 背景音樂 ---- */
-const mus={a:new Audio,k:null,pos:0,n:0,id:0,c:null,raw:{},buf:new Map,src:null,g:null,lag:.25,L:Object.keys(SONGS).map(k=>[Math.random(),k]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]),
+const mus={a:new Audio,k:null,pos:0,n:0,id:0,c:null,raw:{},buf:new Map,src:null,g:null,lag:.25,L:[],M:[],url:new Map,job:new Map,
+ mix(l){return l.map(k=>[Math.random(),k]).sort((a,b)=>a[0]-b[0]).map(a=>a[1])},
+ mine(l){const s=JSON.stringify(l);if(this.sig===s)return;this.sig=s;MY=l;const m=l.map(x=>x.k);this.M=this.mix(m);this.L=this.mix([...Object.keys(SONGS),...m]);
+  (async()=>{try{const c=await caches.open('ktvm');for(const r of await c.keys()){const k=decodeURIComponent(r.url.split('/ms/')[1]);if(!m.includes(k)){await c.delete(r);this.url.delete(k);this.raw[k]=null;this.buf.delete(k)}}}catch{}let n=0;for(const x of l){if((n+=x.size)>6e8)break;while(P.vid)await sleep(3000);await this.get(x.k).catch(()=>{})}})()},
+ /* 自己的歌：從硬碟下載一次後留在電視；mp3 另外取開頭一小段，選到就能馬上出聲 */
+ get(k){let p=this.job.get(k);if(p)return p;p=(async()=>{const u=location.origin+'/ms/'+encodeURIComponent(k);let c=null,b;try{c=await caches.open('ktvm');const r=await c.match(u);if(r)b=await r.blob()}catch{c=null}if(!b){b=await(await gd(`/${k.slice(2)}?alt=media`)).blob();if(c)c.put(u,new Response(b)).catch(()=>{})}
+  const h=new Uint8Array(await b.slice(0,10).arrayBuffer());let o=0;if(h[0]===73&&h[1]===68&&h[2]===51)o=10+(h[6]<<21|h[7]<<14|h[8]<<7|h[9]);const f=new Uint8Array(await b.slice(o,o+2).arrayBuffer());if(f[0]===255&&(f[1]&0xE0)===0xE0)this.raw[k]=await b.slice(o,o+460000).arrayBuffer();
+  this.url.set(k,URL.createObjectURL(b))})();p.catch(()=>this.job.delete(k));this.job.set(k,p);return p},
  warm(){(async()=>{for(const k of Object.keys(SONGS))if(!this.raw[k])try{this.raw[k]=await(await fetch(`music/p/${k}.mp3`)).arrayBuffer()}catch{}})()},
- dec(k){if(!this.c)try{this.c=new(window.AudioContext||window.webkitAudioContext)}catch{return Promise.reject()}if(this.c.state!=='running')this.c.resume().catch(()=>{});let p=this.buf.get(k);if(!p){p=(async()=>{if(!this.raw[k])this.raw[k]=await(await fetch(`music/p/${k}.mp3`)).arrayBuffer();return new Promise((r,j)=>this.c.decodeAudioData(this.raw[k].slice(0),r,j))})();p.catch(()=>this.buf.delete(k));this.buf.set(k,p);if(this.buf.size>6)this.buf.delete(this.buf.keys().next().value)}return p},
+ dec(k){if(!this.c)try{this.c=new(window.AudioContext||window.webkitAudioContext)}catch{return Promise.reject()}if(this.c.state!=='running')this.c.resume().catch(()=>{});let p=this.buf.get(k);if(!p){p=(async()=>{if(k[1]===':'){await this.get(k);if(!this.raw[k])throw 0}else if(!this.raw[k])this.raw[k]=await(await fetch(`music/p/${k}.mp3`)).arrayBuffer();return new Promise((r,j)=>this.c.decodeAudioData(this.raw[k].slice(0),r,j))})();p.catch(()=>this.buf.delete(k));this.buf.set(k,p);if(this.buf.size>6)this.buf.delete(this.buf.keys().next().value)}return p},
  cutp(){if(this.src){try{this.src.stop()}catch{}this.src=null}},
  at(){return this.c.currentTime-this.t0},
  vol(){const v=S.vol/100;if(this.src)this.g.gain.value=v;else this.a.volume=v},
- play(){if((!P.on&&view!=='bar')||(P.pause&&view!=='bar')||P.vid)return;if(S.music==='off'){this.stop();return}const k=SONGS[S.music]?S.music:this.L[this.n%this.L.length],a=this.a;
+ play(){if((!P.on&&view!=='bar')||(P.pause&&view!=='bar')||P.vid)return;if(S.music==='off'){this.stop();return}if(!this.L.length)this.L=this.mix(Object.keys(SONGS));const l=S.music==='mine'&&this.M.length?this.M:this.L,k=SONGS[S.music]||MY.some(m=>m.k===S.music)?S.music:l[this.n%l.length],a=this.a;
   if(this.k===k&&a.getAttribute('src')){if(a.paused){if(!this.src)a.volume=S.vol/100;a.play().catch(()=>{})}return}
-  if(this.k!==k){this.k=k;this.pos=0}const id=++this.id,p=this.pos;this.cutp();a.pause();a.src=`music/${k}.mp3`;if(p)a.currentTime=p;a.volume=p?S.vol/100:0;a.play().catch(()=>{});if(!p)this.head(k,id)},
+  if(k[1]===':'&&!this.url.has(k)){if(this.pend===k)return;this.stop();this.pend=k;const w=setTimeout(()=>{if(this.pend===k)say('這首歌第一次播放，正在下載',4000)},900);this.get(k).then(()=>{if(this.pend===k){this.pend=null;this.play()}},()=>{if(this.pend===k){this.pend=null;this.bad()}}).finally(()=>clearTimeout(w));return}
+  this.pend=null;if(this.k!==k){this.k=k;this.pos=0}const id=++this.id,p=this.pos;this.cutp();a.pause();a.src=this.url.get(k)||`music/${k}.mp3`;if(p)a.currentTime=p;a.volume=p?S.vol/100:0;a.play().catch(()=>{});if(!p)this.head(k,id)},
  async head(k,id){const a=this.a,live=()=>id===this.id;let b=null;try{b=await this.dec(k)}catch{}if(!live())return;if(!b||this.c.state!=='running'||a.currentTime>.4){a.volume=S.vol/100;return}
   const s=this.src=this.c.createBufferSource(),g=this.g=this.c.createGain();s.buffer=b;g.gain.value=S.vol/100;s.connect(g);g.connect(this.c.destination);s.start(0,Math.max(0,a.currentTime));this.t0=this.c.currentTime-a.currentTime;
   const run=async()=>{const c=a.currentTime;for(let i=0;i<300&&live();i++){await sleep(40);if(!a.paused&&!a.seeking&&a.currentTime>c+.02)return}};await run();
-  for(let i=0;i<3&&live()&&this.at()<11;i++){const d=this.at()-a.currentTime;if(Math.abs(d)<.04)break;a.currentTime=this.at()+this.lag;await run();this.lag=Math.max(0,Math.min(2,this.lag+this.at()-a.currentTime))}
+  for(let i=0;i<3&&live()&&this.at()<b.duration-3;i++){const d=this.at()-a.currentTime;if(Math.abs(d)<.04)break;a.currentTime=this.at()+this.lag;await run();this.lag=Math.max(0,Math.min(2,this.lag+this.at()-a.currentTime))}
   if(!live())return;const v=S.vol/100;for(let i=1;i<=8;i++){a.volume=v*i/8;g.gain.value=v*(1-i/8);await sleep(35);if(!live())return}this.cutp();a.volume=S.vol/100},
  hold(){this.id++;this.cutp();this.a.volume=S.vol/100;this.a.pause()},
- stop(){this.id++;this.cutp();if(this.a.getAttribute('src')){this.pos=this.a.currentTime;this.a.pause();this.a.removeAttribute('src');this.a.load()}}}; // 電視一次只能播一個媒體，播影片前要完全放開
+ bad(){say(S.music==='mix'||S.music==='mine'?'這首歌播不出來，換下一首':'這首歌播不出來，請換一首',4000);if(this.fails=(this.fails||0)+1,this.fails>5)return;this.n++;this.stop();this.k=null;if(S.music!=='mix'&&S.music!=='mine')return;setTimeout(()=>this.play(),300)},
+ stop(){this.id++;this.pend=null;this.cutp();if(this.a.getAttribute('src')){this.pos=this.a.currentTime;this.a.pause();this.a.removeAttribute('src');this.a.load()}}}; // 電視一次只能播一個媒體，播影片前要完全放開
+mus.a.onplaying=()=>{mus.fails=0};mus.a.onerror=()=>{if(mus.a.getAttribute('src'))mus.bad()};
 mus.a.onended=()=>{mus.n++;mus.k=null;mus.a.removeAttribute('src');mus.play()};
 
 /* ---- 播放 ---- */

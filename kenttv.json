@@ -1,7 +1,7 @@
 {
- "version": "1.2",
- "notes": "直拍影片自動轉正給電視播放（已上傳的也會補做），首頁顯示版本號",
+ "version": "1.3",
+ "notes": "新增「我的音樂」：把手機裡的歌傳到電視當背景音樂",
  "apk": "KentTV.apk",
- "size": 26480391,
- "sha256": "c206fdffa1fdec83890e5efa8f6743fb59263eb4ff1830db2f9d7c8812a093b3"
+ "size": 26513159,
+ "sha256": "b1f4751fb39506b9cfa8272be3e9cd833bd20ab8b7c69bd8a8324127395e4e8a"
 }
