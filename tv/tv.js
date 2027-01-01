@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.14',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.15',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
 const DEF={style:'film',sec:5,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on',grid:'7x4',home:'3',hs:'4x2',ht:'3x2'};
 const SONGS={entertainer:['The Entertainer','電影《刺激》的爵士鋼琴'],cancan:['康康舞曲','熱鬧輕快'],turkish:['土耳其進行曲','莫札特'],danube:['藍色多瑙河','華爾滋，電影《2001 太空漫遊》'],spring:['四季：春','韋瓦第'],mountain:['山魔王的宮殿','俏皮，愈來愈熱鬧'],saints:['聖者的行進','紐奧良爵士'],susanna:['噢！蘇珊娜','斑鳩琴與口琴'],daisy:['黛西・貝爾','雙人自行車之歌'],clock:['古老的大鐘','音樂盒與吉他'],ode:['快樂頌','流行版'],cucaracha:['蟑螂歌','拉丁節奏'],jingle:['聖誕鈴聲','歡樂版'],maple:['楓葉爵士樂','鋼琴'],canon:['卡農','弦樂合奏'],minuet:['小步舞曲','音樂盒'],jasmine:['茉莉花','長笛與豎琴'],uke:['晴天烏克麗麗','輕鬆活潑'],roadtrip:['公路旅行','木吉他與口哨'],seaside:['海邊午後','巴薩諾瓦'],cafe:['街角咖啡館','爵士鋼琴']};
@@ -75,7 +75,7 @@ const HG={hs:[['3x2','3×2','一頁 6 本，相簿最大'],['4x2','4×2','一頁
 const hK=()=>HOME[S.home]?S.home:'3',hset=()=>FIX.includes(hK())?'':SHELF.includes(hK())?'hs':'ht';
 const hgrids=()=>{const k=hset();if(k&&!HG[k].some(o=>o[0]===S[k]))S[k]=DEF[k];return k?[[k,(SHELF.includes(hK())?'層架類':'桌面與牆面類')+'：一頁橫排幾本 × 幾排',HG[k]]]:[['','「主角類」固定一頁 6 本；換成其他兩類就能選幾乘幾',[]]]};
 function hL(){const key=hK(),H=HOME[key],set=hset(),gr=set&&(HG[set].some(o=>o[0]===S[set])?S[set]:DEF[set]),id=key+gr;if(hL.id===id)return hL.v;hL.id=id;const at=(i,k,ax,ay,X,Y)=>{const s=H.s[i],q=p=>[X+k*(p[0]-ax),Y+k*(p[1]-ay)],r=b=>[...q(b),b[2]*k,b[3]*k];return{...s,n:i,c0:r(s.c0),b:r(s.b),g:r(s.g),p:s.p&&s.p.map(q),t:s.t.map(q)}};
- if(!set||gr===DEF[set])return hL.v={key,bg:key+'_bg',rows:2,use:HO[key]||HO[1],s:H.s.map((s,n)=>({...s,n})),m:H.m};
+ if(!set||gr===DEF[set])return hL.v={key,bg:key+'_bg',rows:2,use:HO[key]||HO[H.s.length>6?3:1],s:H.s.map((s,n)=>({...s,n})),m:H.m};
  const[c,r]=gr.split('x').map(Number),N=H.s.length,half=N/2,out=[],mx=j=>Math.max(...H.s.map(s=>s.b[j])),av=(f,a)=>a.reduce((t,s)=>t+f(s),0)/a.length;
  if(set==='hs'){const f=s=>s.b[1]+s.b[3],b0=av(f,H.s.slice(0,half)),b1=av(f,H.s.slice(half)),d=b1-b0,Y=r===2?[b0,b1]:[b0-d/4.28,b0+d*1.64/4.28,b1],row=j=>Array.from({length:c},(_,i)=>(j*(c%N===0||c===4?half:c)+i)%N),W=Math.max(...Y.map((_,j)=>row(j).reduce((t,i)=>t+H.s[i].b[2],0))),k=Math.min((1920-20*(c+1))/W,((r===2?d:d*2.64/4.28)-34)/mx(3),(b0-6)/mx(3)*(r===2?1:9));
   Y.forEach((y,j)=>{const l=row(j),g=(1920-k*l.reduce((t,i)=>t+H.s[i].b[2],0))/(c+1);let x=g;for(const i of l){const b=H.s[i].b;out.push(at(i,k,b[0],i<half?b0:b1,x,y));x+=b[2]*k+g}})}
