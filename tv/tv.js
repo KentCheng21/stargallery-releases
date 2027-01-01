@@ -1,7 +1,7 @@
 'use strict';
-const VER='1.16',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.17',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
-const DEF={style:'film',sec:5,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on',grid:'7x4',home:'3',hs:'4x2',ht:'3x2'};
+const DEF={style:'film',sec:5,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on',grid:'7x4',gfit:'on',home:'3',hs:'4x2',ht:'3x2'};
 const SONGS={entertainer:['The Entertainer','電影《刺激》的爵士鋼琴'],cancan:['康康舞曲','熱鬧輕快'],turkish:['土耳其進行曲','莫札特'],danube:['藍色多瑙河','華爾滋，電影《2001 太空漫遊》'],spring:['四季：春','韋瓦第'],mountain:['山魔王的宮殿','俏皮，愈來愈熱鬧'],saints:['聖者的行進','紐奧良爵士'],susanna:['噢！蘇珊娜','斑鳩琴與口琴'],daisy:['黛西・貝爾','雙人自行車之歌'],clock:['古老的大鐘','音樂盒與吉他'],ode:['快樂頌','流行版'],cucaracha:['蟑螂歌','拉丁節奏'],jingle:['聖誕鈴聲','歡樂版'],maple:['楓葉爵士樂','鋼琴'],canon:['卡農','弦樂合奏'],minuet:['小步舞曲','音樂盒'],jasmine:['茉莉花','長笛與豎琴'],uke:['晴天烏克麗麗','輕鬆活潑'],roadtrip:['公路旅行','木吉他與口哨'],seaside:['海邊午後','巴薩諾瓦'],cafe:['街角咖啡館','爵士鋼琴']};
 /* 選單：左邊分類，右邊選項。每組 = [設定名稱, 小標題, [[值, 名稱, 說明]…]] */
 const HM=o=>o.filter(x=>HOME[x[0]]),SHELF=['3','11'],FIX=['5','6'];
@@ -13,7 +13,7 @@ const MENU=[['首頁版面',[['home','層架類（排列可選 3×2 到 6×3）'
  ['影片',[['video','播放照片時',[['on','影片一起播放'],['off','略過影片']]],['vmax','每段影片播多久',[[15,'15 秒'],[30,'30 秒'],[60,'1 分鐘'],[0,'播完整段']]]]],
  ['背景音樂',null],
  ['音樂音量',[['vol','',[[20,'小聲'],[50,'適中'],[80,'大聲']]]]],
- ['縮圖排列',[['grid','相簿裡一頁的縮圖',[['5x3','5×3','一頁 15 張，縮圖最大'],['6x3','6×3','一頁 18 張'],['7x4','7×4','一頁 28 張'],['8x5','8×5','一頁 40 張，看得最多']]]]],
+ ['縮圖排列',[['grid','相簿裡一頁的縮圖',[['5x3','5×3','一頁 15 張，縮圖最大'],['6x3','6×3','一頁 18 張'],['7x4','7×4','一頁 28 張'],['8x5','8×5','一頁 40 張，看得最多']]],['gfit','相片不多的相簿',[['on','自動放大','張數不到一頁時，換成剛好放得下的較大排列。例如選 8×5，但這本只有 25 到 28 張，就自動用 7×4；12 張以內用 4×3，6 張以內用 3×2。張數多的相簿不受影響'],['off','固定大小','每本相簿都照上面選的排列']]]]],
  ['日期與地點',[['cap','照片左下角的文字',[['on','顯示'],['off','隱藏']]]]]];
 let MY=[]; // 用手機 App 傳來的歌：{k:'m:'+檔案, name, size}
 const songs=()=>[['music','',[['mix','全部輪流播放','每首播完換下一首'],...(MY.length?[['mine','只輪播我的音樂',`手機傳來的 ${MY.length} 首`]]:[]),['off','不播音樂',MY.length?'':'想聽自己的歌，可從手機 App 的「我的音樂」加入'],...MY.map(m=>[m.k,m.name,'我的音樂']),...Object.entries(SONGS).map(([k,v])=>[k,...v])]]];
@@ -110,7 +110,7 @@ function hkey(dx,dy){const z=ALB.length;if(!z)return;if(foc===z){if(dy<0||dx<0){
 function home(){screen('home');newer();setTimeout(warm,4000);foc=Math.max(0,Math.min(foc,ALB.length-1));hdraw(foc);if(!ALB.length){$('#hmsg').textContent='還沒有照片。請用手機的「家庭相簿」App 挑照片上傳，這裡會自動出現';$('#hinfo b').textContent=$('#hinfo span').textContent='';return}focus()}
 /* 相簿內頁：0~2 是上方按鈕，3 以後是縮圖 */
 function album(a,at){CUR=a;setTimeout(warm,1500);grid();screen('album');$('#album h2').textContent=a.name;const g=$('#thumbs');g.textContent='';a.items.forEach((x,i)=>{const b=el('button',x.v?'th f v':'th f');if(x.h>x.w)b.style.backgroundPosition='50% 18%';b.onclick=()=>{foc=i+3;start(a,x)};g.append(b)});g.scrollTop=0;foc=at===undefined?3:at+3;focus()}
-function lazy(){const g=$('#thumbs'),r=Math.max(0,(page.n||0)-1)*PG;for(let i=0;i<g.children.length;i++){const e=g.children[i],n=i>=r&&i<r+PG*2+4;if(n&&!e.dataset.t&&!e.style.backgroundImage)thumb(CUR.items[i],e);else if(!n){e.style.backgroundImage='';delete e.dataset.t}}
+function lazy(){const g=$('#thumbs'),r=Math.max(0,(page.n||0)-1)*PG;for(let i=0;i<g.children.length;i++){const e=g.children[i],n=i>=r&&i<r+PG*2+4;if(n&&!e.dataset.t&&!e.style.backgroundImage)thumb(CUR.items[i],e,BIG);else if(!n){e.style.backgroundImage='';delete e.dataset.t}}
  if(tm.size>240){const keep=new Set(CUR.items.slice(r,r+PG*2+4).map(x=>x.id));for(const[k,u]of tm){if(tm.size<=160)break;if(!keep.has(k)&&k[0]!=='b'){URL.revokeObjectURL(u);tm.delete(k)}}}}
 const fs=()=>view==='album'?[...document.querySelectorAll('#album .f')]:hl;
 function focus(hov){if(view==='home'&&foc<ALB.length&&Math.floor(foc/hN())!==hp)hdraw(foc);const l=fs();l.forEach((e,i)=>e.classList.toggle('on',i===foc));const e=l[foc];if(!e)return;
@@ -123,7 +123,10 @@ let mx=-99,my=-99;document.addEventListener('mousemove',e=>{if(Math.hypot(e.clie
  if(view==='bar'){const b=t.closest('#bopt button');if(b){const i=bo().indexOf(b);if(!bside||i!==foc){bside=1;foc=i;bfoc(true)}}return}
  const b=t.closest('#home .f,#album .f');if(!b)return;const i=fs().indexOf(b);if(i>=0&&i!==foc){foc=i;focus(true)}});
 /* 縮圖一頁 28 張 (7×4)，整頁翻；滾輪、上下一頁按鈕、方向鍵都能翻 */
-let COL=7,PG=28;const grid=()=>{const m=/^([5-8])x([3-5])$/.exec(S.grid)||[0,7,4];COL=+m[1];PG=COL*m[2];const s=$('#thumbs').style;s.gridTemplateColumns=`repeat(${COL},1fr)`;s.gridAutoRows=952/m[2]-4+'px'},pages=()=>Math.max(1,Math.ceil(CUR.items.length/PG));
+let COL=7,PG=28,BIG=0;
+/* 實際用的排列：開了「自動放大」時，挑放得下整本、又不比所選更密的最大縮圖 */
+const gpick=n=>{const c=/^[5-8]x[3-5]$/.test(S.grid)?S.grid:DEF.grid,z=g=>g[0]*g[2];return S.gfit==='off'?c:['3x2','4x3','5x3','6x3','7x4','8x5'].find(g=>z(g)>=n&&z(g)<=z(c))||c};
+const grid=()=>{const g=gpick(CUR?CUR.items.length:1e9),R=+g[2],b=+(g[0]<5);COL=+g[0];PG=COL*R;if(b!==BIG){BIG=b;for(const e of $('#thumbs').children){e.style.backgroundImage='';delete e.dataset.t}}const s=$('#thumbs').style;s.gridTemplateColumns=`repeat(${COL},1fr)`;s.gridAutoRows=952/R-4+'px'},pages=()=>Math.max(1,Math.ceil(CUR.items.length/PG));
 function page(n){n=Math.max(0,Math.min(pages()-1,n));page.n=n;$('#thumbs').scrollTop=n*952;$('#pn').textContent=`${n+1} / ${pages()} 頁`;$('#pager').hidden=pages()<2;$('#pu').disabled=!n;$('#pd').disabled=n>=pages()-1;lazy()}
 function turnPg(d){const n=page.n+d;if(n<0||n>=pages())return;page(n);foc=3+n*PG;focus(true)}
 document.addEventListener('wheel',e=>{const n=Date.now(),d=Math.sign(e.deltaY);if(!d||n-(page.t||0)<350)return;page.t=n;if(view==='album')turnPg(d);else if(view==='home')hturn(d)},{passive:true});
@@ -148,7 +151,7 @@ function bkey(dx,dy){if(!bside){if(dy){const n=bc+dy;if(n>=0&&n<cats.length)bcat
  if(best>=0){foc=best;bfoc()}else if(dx<0)bgo(0)}
 function unbar(){$('#bar').hidden=true;view=barFrom.view;foc=barFrom.foc;if(!P.on)mus.stop();if(view!=='play')focus()}
 const pace=()=>{const o=[2,3,5,10];if(!o.includes(S.sec))S.sec=o.reduce((a,b)=>Math.abs(b-S.sec)<Math.abs(a-S.sec)?b:a);document.documentElement.style.setProperty('--k',Math.min(1.4,S.sec*.25)+'s')};
-function save(k){if(k==='sec')pace();if(['home','hs','ht'].includes(k)&&barFrom&&barFrom.view==='home'){hdraw(barFrom.foc);hfoc(barFrom.foc)}if(k==='grid'){grid();if(barFrom&&barFrom.view==='album'){const i=Math.max(0,barFrom.foc-3);page(Math.floor(i/PG))}}localStorage.ktvSet=JSON.stringify(S);clearTimeout(save.t);save.t=setTimeout(()=>call({type:'tv_set',settings:S}).catch(()=>{}),4000);if(k==='music'){mus.k=null;mus.play()}if(k==='vol'){mus.vol();mus.play()}if(k==='order'&&P.on)order();if(k==='cap'&&P.on)caption(P.cur)}
+function save(k){if(k==='sec')pace();if(['home','hs','ht'].includes(k)&&barFrom&&barFrom.view==='home'){hdraw(barFrom.foc);hfoc(barFrom.foc)}if(k==='grid'||k==='gfit'){grid();if(barFrom&&barFrom.view==='album'){const i=Math.max(0,barFrom.foc-3);page(Math.floor(i/PG))}}localStorage.ktvSet=JSON.stringify(S);clearTimeout(save.t);save.t=setTimeout(()=>call({type:'tv_set',settings:S}).catch(()=>{}),4000);if(k==='music'){mus.k=null;mus.play()}if(k==='vol'){mus.vol();mus.play()}if(k==='order'&&P.on)order();if(k==='cap'&&P.on)caption(P.cur)}
 
 /* ---- 背景音樂 ---- */
 const mus={a:new Audio,k:null,pos:0,n:0,id:0,c:null,raw:{},buf:new Map,src:null,g:null,lag:.25,L:[],M:[],url:new Map,job:new Map,
