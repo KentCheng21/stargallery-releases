@@ -1,5 +1,5 @@
 'use strict';
-const VER='1.13',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
+const VER='1.14',API='https://script.google.com/macros/s/AKfycbyiFcnKo278lb9UA6-ARwBi3RkPDd8UO_Fn_3WHGoMGrDktBkr07bQPANsIrIAS74NI/exec',GD='https://www.googleapis.com/drive/v3/files';
 const $=s=>document.querySelector(s),sleep=ms=>new Promise(r=>setTimeout(r,ms)),el=(t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e};
 const DEF={style:'film',sec:5,order:'time',video:'on',vmax:30,music:'mix',vol:50,cap:'on',grid:'7x4',home:'3',hs:'4x2',ht:'3x2'};
 const SONGS={entertainer:['The Entertainer','電影《刺激》的爵士鋼琴'],cancan:['康康舞曲','熱鬧輕快'],turkish:['土耳其進行曲','莫札特'],danube:['藍色多瑙河','華爾滋，電影《2001 太空漫遊》'],spring:['四季：春','韋瓦第'],mountain:['山魔王的宮殿','俏皮，愈來愈熱鬧'],saints:['聖者的行進','紐奧良爵士'],susanna:['噢！蘇珊娜','斑鳩琴與口琴'],daisy:['黛西・貝爾','雙人自行車之歌'],clock:['古老的大鐘','音樂盒與吉他'],ode:['快樂頌','流行版'],cucaracha:['蟑螂歌','拉丁節奏'],jingle:['聖誕鈴聲','歡樂版'],maple:['楓葉爵士樂','鋼琴'],canon:['卡農','弦樂合奏'],minuet:['小步舞曲','音樂盒'],jasmine:['茉莉花','長笛與豎琴'],uke:['晴天烏克麗麗','輕鬆活潑'],roadtrip:['公路旅行','木吉他與口哨'],seaside:['海邊午後','巴薩諾瓦'],cafe:['街角咖啡館','爵士鋼琴']};
@@ -102,7 +102,7 @@ function hturn(d){const n=hp+d;if(n<0||n>=hpages())return false;foc=d>0?n*hN():M
 /* 依畫面位置找最近的一個 */
 function near(l,i,dx,dy,tol){const c=e=>{const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]},[X,Y]=c(l[i]);let best=-1,m=1e9;l.forEach((e,j)=>{if(j===i)return;const[x,y]=c(e),u=dx?(x-X)*dx:(y-Y)*dy,v=Math.abs(dx?y-Y:x-X);if(u<20||(dx&&v>tol))return;const z=u+v*2;if(z<m){m=z;best=j}});return best}
 function hkey(dx,dy){const z=ALB.length;if(!z)return;if(foc===z){if(dy<0||dx<0){foc=Math.min(home.f||0,z-1);focus()}return}const L=hl.slice(0,z),n=near(L,foc,dx,dy,hL().rows===3?110:160);if(n>=0)foc=n;else if(dx){hturn(dx);return}else if(dy>0){home.f=foc;foc=z}else return;focus()}
-function home(){screen('home');foc=Math.max(0,Math.min(foc,ALB.length-1));hdraw(foc);if(!ALB.length){$('#hmsg').textContent='還沒有照片。請用手機的「家庭相簿」App 挑照片上傳，這裡會自動出現';$('#hinfo b').textContent=$('#hinfo span').textContent='';return}focus()}
+function home(){screen('home');newer();foc=Math.max(0,Math.min(foc,ALB.length-1));hdraw(foc);if(!ALB.length){$('#hmsg').textContent='還沒有照片。請用手機的「家庭相簿」App 挑照片上傳，這裡會自動出現';$('#hinfo b').textContent=$('#hinfo span').textContent='';return}focus()}
 /* 相簿內頁：0~2 是上方按鈕，3 以後是縮圖 */
 function album(a,at){CUR=a;grid();screen('album');$('#album h2').textContent=a.name;const g=$('#thumbs');g.textContent='';a.items.forEach((x,i)=>{const b=el('button',x.v?'th f v':'th f');if(x.h>x.w)b.style.backgroundPosition='50% 18%';b.onclick=()=>{foc=i+3;start(a,x)};g.append(b)});g.scrollTop=0;foc=at===undefined?3:at+3;focus()}
 function lazy(){const g=$('#thumbs'),r=Math.max(0,(page.n||0)-1)*PG;for(let i=0;i<g.children.length;i++){const e=g.children[i],n=i>=r&&i<r+PG*2+4;if(n&&!e.dataset.t&&!e.style.backgroundImage)thumb(CUR.items[i],e);else if(!n){e.style.backgroundImage='';delete e.dataset.t}}
@@ -126,7 +126,7 @@ document.addEventListener('wheel',e=>{const n=Date.now(),d=Math.sign(e.deltaY);i
 /* ---- 設定列 ---- */
 const bn=()=>[...document.querySelectorAll('#bcat button')],bo=()=>[...document.querySelectorAll('#bopt button')];
 let bc=0,bside=0,cats=[];
-function bar(){const b=$('#bar');$('#msg').hidden=true;barFrom=view==='bar'?barFrom:{view,foc};const p=barFrom.view==='play';
+function bar(){newer();const b=$('#bar');$('#msg').hidden=true;barFrom=view==='bar'?barFrom:{view,foc};const p=barFrom.view==='play';
  cats=[[p?'繼續播放':'回到上一個畫面',null],...MENU.map(m=>m[0]==='背景音樂'?[m[0],songs()]:m[0]==='首頁排列'?[m[0],hgrids()]:m),...(p?[['結束播放',[[null,'',[['album','回到縮圖清單','這本相簿的所有照片'],['home','回到首頁','挑選其他相簿']]]]]]:[])];
  $('#bcat').textContent='';cats.forEach(([n,g],i)=>{const e=el('button'),t=el('b');t.textContent=n;e.append(t,el('small'));e.onclick=()=>{if(!g)return unbar();bcat(i);bgo(1)};$('#bcat').append(e)});
  b.hidden=false;view='bar';bcat(bar.last&&p?Math.min(bar.last,cats.length-1):p?cats.findIndex(c=>c[0]==='播放樣式'):barFrom.view==='album'?cats.findIndex(c=>c[0]==='縮圖排列'):1)}
@@ -316,8 +316,10 @@ pace();$('#pu').onclick=()=>turnPg(-1);$('#pd').onclick=()=>turnPg(1);$('#ver').
 $('#play').onclick=()=>{P.pause=!P.pause;flash(P.pause?'暫停':'繼續');P.pause?mus.hold():mus.play()};
 
 /* ---- 啟動 ---- */
-async function boot(){for(;;)try{const j=await call({type:'tv_hello'});if(j.ok){tok=j.token;root=j.folder;S={...DEF,...j.settings};break}if(j.error!=='pair')throw Error(j.error);screen('pair');$('#code').textContent=j.code;await sleep(5000)}catch(e){say('連不上雲端：'+e.message+'。正在重試',9000);await sleep(8000)}
+/* 有新版就自動換：開啟時、回到首頁、打開選單與每 2 分鐘各檢查一次；播放中不打斷。沒換成功會再試 */
+async function newer(){if(view==='play'||view==='bar'&&barFrom.view==='play'||Date.now()-(newer.t||0)<15000)return;newer.t=Date.now();try{const j=await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();if(!j.v||j.v===VER)return;const[v,t]=(sessionStorage.ktvUp||'').split('|');if(v===j.v&&Date.now()-t<120000)return;if(view==='play'||view==='bar'&&barFrom.view==='play')return;sessionStorage.ktvUp=j.v+'|'+Date.now();location.replace('?v='+j.v+'&t='+Date.now())}catch{}}
+async function boot(){newer();for(;;)try{const j=await call({type:'tv_hello'});if(j.ok){tok=j.token;root=j.folder;S={...DEF,...j.settings};break}if(j.error!=='pair')throw Error(j.error);screen('pair');$('#code').textContent=j.code;await sleep(5000)}catch(e){say('連不上雲端：'+e.message+'。正在重試',9000);await sleep(8000)}
  screen('home');hdraw(0);$('#hmsg').textContent='讀取相簿中';for(const[f,u]of[['KS','serif'],['KK','kai']]){const o=new FontFace(f,`url(home/${u}.woff2)`);document.fonts.add(o);o.load().then(()=>{if(view==='home'&&ALB.length){hdraw(foc);hfoc(foc)}}).catch(()=>{})}mus.warm();for(;;)try{await load();break}catch(e){say('讀取相簿失敗：'+e.message+'。正在重試',9000);await sleep(8000)}home();
  setInterval(async()=>{if(view!=='home')return;try{const a=JSON.stringify(ALB),c=ALB[foc]&&ALB[foc].id;await load();if(view==='home'&&JSON.stringify(ALB)!==a){const i=ALB.findIndex(x=>x.id===c);if(i>=0)foc=i;home()}}catch{}},60000);
- setInterval(async()=>{if(view!=='home')return;try{const j=await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();if(j.v!==VER&&sessionStorage.ktvUp!==j.v){sessionStorage.ktvUp=j.v;location.replace('?v='+j.v)}}catch{}},600000)}
+ setInterval(newer,120000);document.addEventListener('visibilitychange',()=>document.hidden||newer())}
 boot();
