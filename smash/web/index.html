@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>舒壓破壞王</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,"Noto Sans TC",sans-serif;color:#fff;touch-action:none}
+canvas{display:block;touch-action:none}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 0;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}
+#scoreBox{background:rgba(0,0,0,.45);backdrop-filter:blur(6px);border-radius:14px;padding:6px 14px;pointer-events:none}
+#scoreBox small{display:block;font-size:11px;opacity:.7;letter-spacing:1px}
+#score{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+#combo{font-size:13px;color:#ffcf4a;font-weight:700;min-height:16px}
+#fps{font-size:10px;opacity:.5}
+#tools{display:flex;gap:8px;pointer-events:auto}
+.tb{width:46px;height:46px;border-radius:14px;border:0;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);color:#fff;font-size:22px}
+.tb.on{background:#ffb020;color:#000}
+#weapons{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:6px;overflow-x:auto;justify-content:center;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+@media (max-width:560px){#weapons{justify-content:flex-start}}
+.wpn{flex:0 0 auto;width:68px;height:68px;border-radius:16px;border:2px solid rgba(255,255,255,.15);background:rgba(20,22,26,.7);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.wpn .ic{font-size:28px;line-height:1}
+.wpn .nm{font-size:11px;opacity:.85}
+.wpn.on{border-color:#ffb020;background:rgba(255,176,32,.25);transform:translateY(-4px)}
+.panel{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 66px);background:rgba(18,20,24,.92);border-radius:16px;padding:10px;display:none;min-width:200px}
+.panel.show{display:block}
+#spawnMenu{display:none;grid-template-columns:1fr 1fr;gap:6px}
+#spawnMenu.show{display:grid}
+#spawnMenu button{border:0;border-radius:12px;background:#2a2e35;color:#fff;padding:10px 8px;font-size:14px;text-align:left}
+#spawnMenu .ic{font-size:20px;margin-right:6px}
+#settings label{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 4px;font-size:15px}
+#settings select{font-size:15px;padding:4px;border-radius:8px}
+#settings input{width:22px;height:22px}
+#dpad{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 96px);width:150px;height:150px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:3px}
+#dpad button{border:0;border-radius:14px;background:rgba(0,0,0,.42);backdrop-filter:blur(4px);color:#fff;font-size:20px;touch-action:none}
+#dpad button.on{background:#ffb020;color:#000}
+#mvF{grid-area:1/2}#mvL{grid-area:2/1}#mvR{grid-area:2/3}#mvB{grid-area:3/2}
+#updBanner{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 70px);transform:translateX(-50%);background:#ffb020;color:#000;font-weight:700;padding:10px 18px;border-radius:24px;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#ver{font-size:12px;opacity:.6;text-align:right;padding:4px}
+#scenePick{position:fixed;inset:0;background:rgba(8,10,14,.82);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:8}
+#scenePick.show{display:flex}
+.pk{width:min(92vw,640px);text-align:center}
+.pk h2{margin:0 0 16px;font-size:26px;letter-spacing:3px}
+#sceneGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.scard{border:0;border-radius:18px;background:linear-gradient(160deg,#2c313b,#1a1d23);color:#fff;padding:18px 8px;font-size:17px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.scard .ic{font-size:44px;line-height:1}
+.scard:active{transform:scale(.96);background:#ffb020;color:#000}
+#pickClose{margin-top:18px;border:0;border-radius:22px;background:#444b57;color:#fff;font-size:16px;padding:10px 26px}
+#busy{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:9;font-size:20px;font-weight:700}
+#busy.show{display:flex}
+#hint{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(0,0,0,.5);padding:6px 14px;border-radius:20px;font-size:13px;pointer-events:none;animation:fadeout 1s 5s forwards}
+@keyframes fadeout{to{opacity:0}}
+.pop{position:fixed;transform:translate(-50%,-50%);font-weight:900;font-size:22px;color:#ffd84a;text-shadow:0 2px 6px #000;pointer-events:none;animation:pop 1s forwards}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}20%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
+#loading{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#2b2f38,#0b0c0f);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .5s;z-index:9}
+#loading.hide{opacity:0;pointer-events:none}
+#loading h1{margin:0;font-size:34px;letter-spacing:4px}
+#loading .b{width:220px;height:6px;border-radius:3px;background:#333;overflow:hidden}
+#loadBar{height:100%;width:3%;background:linear-gradient(90deg,#ff7a18,#ffcf4a);transition:width .3s}
+#loadMsg{font-size:13px;opacity:.7}
+#cross{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid rgba(255,255,255,.85);border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.35);pointer-events:none;display:none}
+#cross:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ff5030}
+body.keys #cross{display:block}
+.scard.focus{outline:4px solid #ffb020;transform:scale(1.06)}
+body.tv #hud{zoom:1.45}body.tv #weapons{zoom:1.45}body.tv #dpad{display:none}body.tv #spawnMenu,body.tv #settings{zoom:1.45}body.tv #scenePick{zoom:1.3}
+#tvHelp{display:none;transition:opacity 1s}body.tv #tvHelp{display:block;position:fixed;right:14px;bottom:120px;color:#fff;font-size:15px;line-height:1.5;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:10px;pointer-events:none;zoom:1.3}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="scoreBox"><small>破壞值</small><div id="score">0</div><div id="combo"></div><div id="fps"></div></div>
+  <div id="tools">
+    <button class="tb" id="btnScene" title="場景">🗺️</button>
+    <button class="tb" id="btnSpawn" title="生成">➕</button>
+    <button class="tb" id="btnSlow" title="慢動作">🐢</button>
+    <button class="tb" id="btnReset" title="重置">🔄</button>
+    <button class="tb" id="btnSet" title="設定">⚙️</button>
+  </div>
+</div>
+<div id="spawnMenu" class="panel"></div>
+<div id="settings" class="panel">
+  <label>畫質<select id="qSel"><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select></label>
+  <label>音效<input type="checkbox" id="sndChk"></label>
+  <label>震動<input type="checkbox" id="vibChk"></label>
+  <div id="ver">版本 1.7</div>
+</div>
+<div id="dpad"><button id="mvF">▲</button><button id="mvL">◀</button><button id="mvR">▶</button><button id="mvB">▼</button></div>
+<div id="weapons"></div>
+<div id="hint">點一下＝攻擊　拖曳＝轉視角　兩指＝縮放　方向鍵＝移動</div>
+<div id="scenePick"><div class="pk"><h2>選擇場景</h2><div id="sceneGrid"></div><button id="pickClose">返回遊戲</button></div></div>
+<div id="busy"><div>建造場景中…</div></div>
+<div id="loading"><h1>舒壓破壞王</h1><div class="b"><div id="loadBar"></div></div><div id="loadMsg">載入中…</div></div>
+<div id="tvHelp">▲▼ 前進後退　◀▶ 轉向　OK 發射<br>紅綠鍵 換武器　黃鍵 +50 路人　藍鍵 重置<br>返回鍵 換場景　也可以用遙控器游標點</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
