@@ -1,7 +1,7 @@
 {
- "version": "1.5.3",
- "notes": "更新提示橫幅移到畫面最頂端，字更大",
+ "version": "1.5.4",
+ "notes": "路線同步改成合併：任何一台新增的路線都不會被另一台蓋掉",
  "apk": "RideWeather.apk",
  "size": 18732341,
- "sha256": "3ae4c516cc63189b5988c850d201fad07c19c680abb5535a9fc06a1e5ae0f254"
+ "sha256": "c5de4cb4ecfce93664aa0c831e2d658e826e4d5308385d1801630c2e5d96824e"
 }
