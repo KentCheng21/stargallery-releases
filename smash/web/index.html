@@ -65,6 +65,8 @@ body.keys #cross{display:block}
 .scard.focus{outline:4px solid #ffb020;transform:scale(1.06)}
 body.tv #hud{zoom:1.45}body.tv #weapons{zoom:1.45}body.tv #dpad{display:none}body.tv #spawnMenu,body.tv #settings{zoom:1.45}body.tv #scenePick{zoom:1.3}
 #tvHelp{display:none;transition:opacity 1s}body.tv #tvHelp{display:block;position:fixed;right:14px;bottom:120px;color:#fff;font-size:15px;line-height:1.5;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:10px;pointer-events:none;zoom:1.3}
+#pickExit{display:none;margin-top:18px;border:0;border-radius:22px;background:#7a2a2a;color:#fff;font-size:16px;padding:10px 26px}body.tv #pickExit{display:inline-block}
+#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;font-size:26px;padding:14px 28px;border-radius:14px;z-index:20;opacity:0;transition:opacity .3s;pointer-events:none}#toast.show{opacity:1}
 </style>
 </head>
 <body>
@@ -83,12 +85,13 @@ body.tv #hud{zoom:1.45}body.tv #weapons{zoom:1.45}body.tv #dpad{display:none}bod
   <label>畫質<select id="qSel"><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select></label>
   <label>音效<input type="checkbox" id="sndChk"></label>
   <label>震動<input type="checkbox" id="vibChk"></label>
-  <div id="ver">版本 1.8</div>
+  <div id="ver">版本 1.9</div>
 </div>
 <div id="dpad"><button id="mvF">▲</button><button id="mvL">◀</button><button id="mvR">▶</button><button id="mvB">▼</button></div>
 <div id="weapons"></div>
 <div id="hint">點一下＝攻擊　拖曳＝轉視角　兩指＝縮放　方向鍵＝移動</div>
-<div id="scenePick"><div class="pk"><h2>選擇場景</h2><div id="sceneGrid"></div><button id="pickClose">返回遊戲</button></div></div>
+<div id="toast"></div>
+<div id="scenePick"><div class="pk"><h2>選擇場景</h2><div id="sceneGrid"></div><button id="pickClose">返回遊戲</button> <button id="pickExit">離開遊戲</button></div></div>
 <div id="busy"><div>建造場景中…</div></div>
 <div id="loading"><h1>舒壓破壞王</h1><div class="b"><div id="loadBar"></div></div><div id="loadMsg">載入中…</div></div>
 <div id="tvHelp">▲▼ 前進後退　◀▶ 轉向　OK 發射<br>紅綠鍵 換武器　黃鍵 +50 路人　藍鍵 重置<br>返回鍵 換場景　也可以用遙控器游標點</div>
